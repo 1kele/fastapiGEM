@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from loguru import logger
 from src.database import SessionDep
 from src.depends import CurrentUserDep, PaginationDep
 from src.repositories.offer import OfferRepository
@@ -31,6 +32,7 @@ async def create_offer(
         session=session,
     )
     await session.commit()
+    logger.info("Offer created: offer_id={}, creator_id={}", new_offer.id, current_user.id)
     return new_offer
 
 
@@ -67,6 +69,7 @@ async def update_offer(
         offer_id=offer_id, data=data, user_id=current_user.id, session=session
     )
     await session.commit()
+    logger.info("Offer updated: offer_id={}, user_id={}, fields={}", offer_id, current_user.id, sorted(data.model_fields_set))
     return updated_offer
 
 
@@ -80,6 +83,7 @@ async def accept_offer(
         offer_id=offer_id, request_creator_id=current_user.id, session=session
     )
     await session.commit()
+    logger.info("Offer accepted: offer_id={}, by user_id={}", offer_id, current_user.id)
     return offer
 
 
@@ -92,6 +96,7 @@ async def reject_offer(
         offer_id=offer_id, request_creator_id=current_user.id, session=session
     )
     await session.commit()
+    logger.info("Offer rejected: offer_id={}, by user_id={}", offer_id, current_user.id)
     return offer
 
 
@@ -104,4 +109,5 @@ async def withdraw_offer(
         offer_id=offer_id, request_creator_id=current_user.id, session=session
     )
     await session.commit()
+    logger.info("Offer withdrawn: offer_id={}, by user_id={}", offer_id, current_user.id)
     return offer

@@ -2,10 +2,11 @@ from datetime import datetime
 
 from dateutil.tz import UTC
 from sqlalchemy.ext.asyncio import AsyncSession
+from loguru import logger
 
-from exceptions.request import RequestExpiredError
-from repositories.request import RequestRepository
-from src.database import Base
+from models import OfferORM
+from src.exceptions.request import RequestExpiredError
+from src.repositories.request import RequestRepository
 from src.enums.offer_status import OfferStatus
 from src.enums.request_status import RequestStatus
 from src.exceptions.base import InvalidStatusTransitionError, PermissionDeniedError
@@ -17,7 +18,7 @@ class OfferService:
     @staticmethod
     async def create_offer(
         request_id: int, data: OfferCreateInternal, session: AsyncSession
-    ):
+    ) -> OfferORM:
         request = await RequestRepository(session).get_or_raise(id=request_id)
 
         expires_at = request.expires_at
@@ -35,12 +36,14 @@ class OfferService:
     @staticmethod
     async def update_offer(
         offer_id: int, data: OfferUpdate, user_id: int, session: AsyncSession
-    ) -> Base:
+    ) -> OfferORM:
         offer = await OfferRepository(session).get_or_raise(id=offer_id)
 
         if offer.seller_id != user_id:
+            logger.warning("Offer access denied: offer_id={}, actor_id={}, offer_owner_id={}", offer_id, user_id, offer.seller_id)
             raise PermissionDeniedError("You can not edit offer that are not your own")
         if offer.status != OfferStatus.PENDING:
+            logger.info("Offer update rejected: offer_id={}, actor_id={}, current_status={}", offer_id, offer.seller_id, offer.status)
             raise InvalidStatusTransitionError(
                 "You can not edit offer that is not in pending status"
             )
@@ -54,23 +57,26 @@ class OfferService:
         request_creator_id: int,
         target_status: OfferStatus,
         session: AsyncSession,
-    ):
+    ) -> OfferORM:
         offer = await OfferRepository(session).get_or_raise(id=offer_id)
         request = await OfferRepository(session).get_request_from_offer(
             offer_id=offer_id
         )
 
         if request.creator_id != request_creator_id:
+            logger.warning("Offer status change denied: offer_id={}, actor_id={}, request_creator_id={}, target_status={}", offer_id, request_creator_id, request.creator_id, target_status.value)
             raise PermissionDeniedError(
                 f"You cannot {target_status.value} another seller's offer"
             )
 
         if request.status != RequestStatus.CREATED:
+            logger.info("Offer status change rejected: offer_id={}, request_id={}, request_status={}, actor_id={}, target_status={}", offer_id, request.id, request.status, request_creator_id, target_status.value)
             raise InvalidStatusTransitionError(
                 f"You cannot {target_status.value} request with status {request.status}"
             )
 
         if offer.status != OfferStatus.PENDING:
+            logger.info("Offer status change rejected: offer_id={}, actor_id={}, current_status={}, target_status={}", offer_id, offer.seller_id, offer.status, target_status.value)
             raise InvalidStatusTransitionError(
                 f"You cannot {target_status.value} offer with status {offer.status.value}"
             )
@@ -84,7 +90,7 @@ class OfferService:
     @staticmethod
     async def accept_offer(
         offer_id: int, request_creator_id: int, session: AsyncSession
-    ) -> Base:
+    ) -> OfferORM:
         return await OfferService._check_offer_transition(
             offer_id=offer_id,
             request_creator_id=request_creator_id,
@@ -95,7 +101,7 @@ class OfferService:
     @staticmethod
     async def reject_offer(
         offer_id: int, request_creator_id: int, session: AsyncSession
-    ) -> Base:
+    ) -> OfferORM:
         return await OfferService._check_offer_transition(
             offer_id=offer_id,
             request_creator_id=request_creator_id,
@@ -106,7 +112,7 @@ class OfferService:
     @staticmethod
     async def withdraw_offer(
         offer_id: int, request_creator_id: int, session: AsyncSession
-    ) -> Base:
+    ) -> OfferORM:
         return await OfferService._check_offer_transition(
             offer_id=offer_id,
             request_creator_id=request_creator_id,

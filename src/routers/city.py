@@ -1,5 +1,6 @@
 from fastapi import APIRouter, status
 
+from loguru import logger
 from src.database import SessionDep
 from src.depends import PaginationDep
 from src.repositories.city import CityRepository
@@ -12,6 +13,7 @@ router = APIRouter(tags=["Cities"], prefix="/cities")
 async def create_city(data: CityRequest, session: SessionDep):
     new_city = await CityRepository(session).add(data)
     await session.commit()
+    logger.info("City created: name={}", new_city.name)
     return new_city
 
 
@@ -20,6 +22,7 @@ async def create_city(data: CityRequest, session: SessionDep):
 async def create_many_cities(data: list[CityRequest], session: SessionDep):
     await CityRepository(session).add_bulk(data)
     await session.commit()
+    logger.info("Cities created in bulk: count={}", len(data))
 
 
 @router.get("/")
@@ -39,6 +42,7 @@ async def get_city_by_id(city_id: int, session: SessionDep):
 async def update_city(city_id: int, data: CityUpdate, session: SessionDep):
     updated_city = await CityRepository(session).update(id=city_id, data=data)
     await session.commit()
+    logger.info("City updated: city_id={}, name={}", updated_city.id, updated_city.name)
     return updated_city
 
 
@@ -47,3 +51,4 @@ async def update_city(city_id: int, data: CityUpdate, session: SessionDep):
 async def delete_city(city_id: int, session: SessionDep):
     await CityRepository(session).delete(id=city_id)
     await session.commit()
+    logger.info("City deleted: city_id={}", city_id)

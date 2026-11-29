@@ -1,10 +1,10 @@
 import asyncio
 
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-
+from loguru import logger
 from src.config import setting
 from src.services.request import RequestServices
-from workers.celery_app import celery_app
+from src.workers.celery_app import celery_app
 
 
 async def _expire_request():
@@ -12,10 +12,19 @@ async def _expire_request():
     session_maker = async_sessionmaker(engine, expire_on_commit=False)
     try:
         async with session_maker() as session:
-            await RequestServices.set_request_expired(session=session)
-            await session.commit()
+            logger.debug("Database session opened")
+            updated_count = await RequestServices.set_request_expired(session=session)
+
+            if updated_count > 0:
+                logger.info("Expired request updated: count={}", updated_count)
+            else:
+                logger.debug("No expire request found")
+    except Exception:
+        logger.exception("Failed to expire request")
+        raise
     finally:
         await engine.dispose()
+        logger.debug("Database engine disposed")
 
 
 @celery_app.task(name="expire_request", ignore_result=True)

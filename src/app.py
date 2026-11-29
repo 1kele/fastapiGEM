@@ -1,8 +1,7 @@
-import sys
-
 from fastapi import FastAPI
-from loguru import logger
 
+from middlewares.logging import LoggingMiddleware
+from src.logging_setup import setup_logging
 from src.exception_handlers import app_error_handler
 from src.exceptions.base import AppError
 from src.routers.city import router as city_router
@@ -12,34 +11,12 @@ from src.routers.offer import router as offer_router
 from src.routers.request import router as request_router
 from src.routers.user import router as user_router
 
-logger.remove()
-
-logger.configure(
-    handlers=[
-        # Handler А: Красивый цветной вывод в консоль
-        {
-            "sink": sys.stdout,
-            "level": "DEBUG",
-            "format": "<green>{time:YYYY-MM-DD HH:mm:ss}</green> | <level>{level: <8}</level> | <cyan>{name}</cyan>:<cyan>{function}</cyan>:<cyan>{line}</cyan> - <level>{message}</level>",
-            "colorize": True,
-        },
-        # Handler Б: Запись критических ошибок в файл + ротация + сжатие
-        {
-            "sink": "logs/errors.log",
-            "level": "ERROR",
-            "format": "{time:YYYY-MM-DD HH:mm:ss} | {level: <8} | {name}:{function}:{line} - {message}",
-            "rotation": "10 MB",  # Создать новый файл, когда этот достигнет 10 МБ
-            "retention": "10 days",  # Хранить логи только за последние 10 дней
-            "compression": "zip",  # Старые архивировать в .zip для экономии места
-            "encoding": "utf-8",
-        },
-    ]
-)
-
+setup_logging()
 
 app = FastAPI()
 
 app.add_exception_handler(AppError, app_error_handler)
+app.add_middleware(LoggingMiddleware)
 
 app.include_router(gem_type_router)
 app.include_router(request_router)
