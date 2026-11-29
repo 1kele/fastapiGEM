@@ -23,10 +23,12 @@ async def create_offer(
     current_user: CurrentUserDep,
     session: SessionDep,
 ):
-    new_offer = await OfferRepository(session).add(
-        OfferCreateInternal(
+    new_offer = await OfferService.create_offer(
+        request_id=request_id,
+        data=OfferCreateInternal(
             **data.model_dump(), request_id=request_id, seller_id=current_user.id
-        )
+        ),
+        session=session,
     )
     await session.commit()
     return new_offer

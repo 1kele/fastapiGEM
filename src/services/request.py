@@ -1,16 +1,21 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from enums.request_sort import RequestSortField
 from enums.sort import Sort
-from src.models import RequestsORM
 from src.enums.request_status import RequestStatus
 from src.exceptions.base import PermissionDeniedError
 from src.exceptions.request import InvalidStatusTransitionError, InvalidWeightRangeError
+from src.models import RequestsORM
 from src.repositories.request import RequestRepository
-from src.schemas.request import ChangeRequestStatus, RequestUpdate, RequestFilter, RequestResponseHidden, \
-    RequestResponse
+from src.schemas.request import (
+    ChangeRequestStatus,
+    RequestFilter,
+    RequestResponse,
+    RequestResponseHidden,
+    RequestUpdate,
+)
 
 
 class RequestServices:
@@ -73,7 +78,8 @@ class RequestServices:
         )
 
     @staticmethod
-    async def get_requests_filter_by(session: AsyncSession,
+    async def get_requests_filter_by(
+        session: AsyncSession,
         filters: RequestFilter,
         sort_by: RequestSortField | None,
         sort: Sort | None,
@@ -88,7 +94,10 @@ class RequestServices:
             limit=limit,
         )
 
-        result = [RequestServices._validate_request_visibility(request) for request in get_requests]
+        result = [
+            RequestServices._validate_request_visibility(request)
+            for request in get_requests
+        ]
 
         return result
 
@@ -99,8 +108,10 @@ class RequestServices:
 
     @staticmethod
     async def set_request_expired(session: AsyncSession):
-        current_time = datetime.now(timezone.utc)
-        result = await RequestRepository(session).set_expire_status(current_time=current_time)
+        current_time = datetime.now(UTC)
+        result = await RequestRepository(session).set_expire_status(
+            current_time=current_time
+        )
         await session.commit()
 
         return result.rowcount

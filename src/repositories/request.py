@@ -1,8 +1,8 @@
+from collections.abc import Sequence
 from datetime import datetime
 from operator import and_
 
-from sqlalchemy import select,update
-from collections.abc import Sequence
+from sqlalchemy import select, update
 
 from src.enums.request_sort import RequestSortField
 from src.enums.request_status import RequestStatus
@@ -77,5 +77,12 @@ class RequestRepository(BaseRepository[RequestsORM]):
         return instance
 
     async def set_expire_status(self, current_time: datetime):
-        stmt = update(self.model).where(self.model.expires_at <= current_time, self.model.status == RequestStatus.CREATED.value).values(status=RequestStatus.EXPIRED.value)
+        stmt = (
+            update(self.model)
+            .where(
+                self.model.expires_at <= current_time,
+                self.model.status == RequestStatus.CREATED.value,
+            )
+            .values(status=RequestStatus.EXPIRED.value)
+        )
         return await self.session.execute(stmt)

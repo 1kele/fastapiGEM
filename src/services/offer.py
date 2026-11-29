@@ -1,14 +1,37 @@
+from datetime import datetime
+
+from dateutil.tz import UTC
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from exceptions.request import RequestExpiredError
+from repositories.request import RequestRepository
 from src.database import Base
 from src.enums.offer_status import OfferStatus
 from src.enums.request_status import RequestStatus
 from src.exceptions.base import InvalidStatusTransitionError, PermissionDeniedError
 from src.repositories.offer import OfferRepository
-from src.schemas.offer import OfferStatusChange, OfferUpdate
+from src.schemas.offer import OfferCreateInternal, OfferStatusChange, OfferUpdate
 
 
 class OfferService:
+    @staticmethod
+    async def create_offer(
+        request_id: int, data: OfferCreateInternal, session: AsyncSession
+    ):
+        request = await RequestRepository(session).get_or_raise(id=request_id)
+
+        expires_at = request.expires_at
+
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=UTC)
+
+        if request.status != RequestStatus.CREATED.value:
+            raise InvalidStatusTransitionError("Request is not active")
+        if expires_at <= datetime.now(UTC):
+            raise RequestExpiredError("Request has expired")
+
+        return await OfferRepository(session).add(data)
+
     @staticmethod
     async def update_offer(
         offer_id: int, data: OfferUpdate, user_id: int, session: AsyncSession

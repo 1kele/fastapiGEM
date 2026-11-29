@@ -7,3 +7,7 @@ class InvalidStatusTransitionError(BusinessValidationError):
 
 class InvalidWeightRangeError(BusinessValidationError):
     pass
+
+
+class RequestExpiredError(BusinessValidationError):
+    pass

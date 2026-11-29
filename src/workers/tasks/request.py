@@ -1,6 +1,6 @@
 import asyncio
 
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from src.config import setting
 from src.services.request import RequestServices
@@ -16,6 +16,7 @@ async def _expire_request():
             await session.commit()
     finally:
         await engine.dispose()
+
 
 @celery_app.task(name="expire_request", ignore_result=True)
 def expire_request():
