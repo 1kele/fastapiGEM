@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     DB_NAME: str
     DB_USER: str
     DB_PASS: str
+    RABBITMQ_URL: str
+    RABBITMQ_USER: str
+    RABBITMQ_PASS: str
 
     def get_db_url(self) -> str:
         return f"postgresql+asyncpg://{self.DB_USER}:{self.DB_PASS}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"

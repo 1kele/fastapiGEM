@@ -1,5 +1,6 @@
+from datetime import datetime, timezone
+
 from sqlalchemy.ext.asyncio import AsyncSession
-from collections.abc import Sequence
 
 from enums.request_sort import RequestSortField
 from enums.sort import Sort
@@ -95,3 +96,11 @@ class RequestServices:
     async def get_requests_by_id(request_id: int, session: AsyncSession):
         request = await RequestRepository(session).get_or_raise(id=request_id)
         return RequestServices._validate_request_visibility(request)
+
+    @staticmethod
+    async def set_request_expired(session: AsyncSession):
+        current_time = datetime.now(timezone.utc)
+        result = await RequestRepository(session).set_expire_status(current_time=current_time)
+        await session.commit()
+
+        return result.rowcount

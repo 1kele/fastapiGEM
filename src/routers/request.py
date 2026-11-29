@@ -24,7 +24,6 @@ async def create_request(
         RequestCreateInternal(**data.model_dump(), creator_id=current_user.id)
     )
     await session.commit()
-
     return new_request
 
 
