@@ -1,11 +1,9 @@
 from fastapi import APIRouter, status
-from loguru import logger
 
 from src.database import SessionDep
 from src.depends import CurrentUserDep, PaginationDep, RequestFilterDep
 from src.enums.request_sort import RequestSortField
 from src.enums.sort import Sort
-from src.repositories.request import RequestRepository
 from src.schemas.request import (
     RequestCreate,
     RequestCreateInternal,
@@ -21,16 +19,10 @@ router = APIRouter(tags=["Request"], prefix="/requests")
 async def create_request(
     data: RequestCreate, current_user: CurrentUserDep, session: SessionDep
 ):
-    new_request = await RequestRepository(session).add(
-        RequestCreateInternal(**data.model_dump(), creator_id=current_user.id)
+    return await RequestServices.create_request(
+        data=RequestCreateInternal(**data.model_dump(), creator_id=current_user.id),
+        session=session,
     )
-    await session.commit()
-    logger.info(
-        "Request created: request_id={}, creator_id={}",
-        new_request.id,
-        new_request.creator_id,
-    )
-    return new_request
 
 
 @router.get("/")
@@ -56,8 +48,11 @@ async def get_requests(
 async def get_my_requests(
     current_user: CurrentUserDep, pagination: PaginationDep, session: SessionDep
 ):
-    return await RequestRepository(session).get_all(
-        creator_id=current_user.id, offset=pagination.offset, limit=pagination.limit
+    return await RequestServices.get_my_requests(
+        current_user_id=current_user.id,
+        offset=pagination.offset,
+        limit=pagination.limit,
+        session=session,
     )
 
 
@@ -76,17 +71,9 @@ async def update_request(
     current_user: CurrentUserDep,
     session: SessionDep,
 ):
-    updated_request = await RequestServices().update_request(
+    return await RequestServices().update_request(
         request_id=request_id, data=data, user_id=current_user.id, session=session
     )
-    await session.commit()
-    logger.info(
-        "Request updated: request_id={}, user_id={}, fields={}",
-        request_id,
-        current_user.id,
-        sorted(data.model_fields_set),
-    )
-    return updated_request
 
 
 # Авторизация
@@ -97,10 +84,6 @@ async def cancelled_request(
     await RequestServices().cancel_request(
         request_id=request_id, user_id=current_user.id, session=session
     )
-    await session.commit()
-    logger.info(
-        "Request cancelled: request_id={}, by user_id={}", request_id, current_user.id
-    )
 
 
 # Авторизация(проверка владельца)
@@ -110,8 +93,4 @@ async def delete_request(
 ):
     await RequestServices().delete_request(
         request_id=request_id, user_id=current_user.id, session=session
-    )
-    await session.commit()
-    logger.info(
-        "Request deleted: request_id={}, by user_id={}", request_id, current_user.id
     )
