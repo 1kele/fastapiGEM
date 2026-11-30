@@ -69,3 +69,4 @@ logs/
 # OS files
 Thumbs.db
 desktop.ini
+.idea/dbnavigator.xml
