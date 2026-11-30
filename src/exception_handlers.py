@@ -2,12 +2,13 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 from loguru import logger
 
-from src.exceptions.base import NotFoundError, PermissionDeniedError
+from src.exceptions.base import ConflictError, NotFoundError, PermissionDeniedError
 from src.exceptions.request import BusinessValidationError
 
 ERROR_STATUS_MAP = {
     NotFoundError: 404,
     PermissionDeniedError: 403,
+    ConflictError: 409,
     BusinessValidationError: 422,
 }
 
