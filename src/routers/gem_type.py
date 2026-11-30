@@ -1,37 +1,29 @@
 from fastapi import APIRouter, status
-from loguru import logger
 
 from src.database import SessionDep
 from src.depends import PaginationDep
-from src.repositories.gem_type import GemTypeRepository
 from src.schemas.gem_type import GemTypeRequest, GemTypeUpdate
+from src.services.gem_type import GemTypeService
 
 router = APIRouter(prefix="/gem-types", tags=["Gem Types"])
 
 
 @router.get("/{gem_type_id}")
 async def get_gem_by_id(gem_type_id: int, session: SessionDep):
-    return await GemTypeRepository(session).get_or_raise(id=gem_type_id)
+    return await GemTypeService.get_gem_by_id(gem_type_id=gem_type_id, session=session)
 
 
 @router.get("/")
-async def get_gem_types(session: SessionDep, pagination: PaginationDep):
-    all_types = await GemTypeRepository(session).get_all(
-        offset=pagination.offset, limit=pagination.limit
+async def get_gem_types(pagination: PaginationDep, session: SessionDep):
+    return await GemTypeService.get_gem_types(
+        limit=pagination.limit, offset=pagination.offset, session=session
     )
-
-    return all_types
 
 
 # Авторизаци (проверка на админа)
 @router.post("/")
 async def create_gem_type(data: GemTypeRequest, session: SessionDep):
-    new_gem_type = await GemTypeRepository(session).add(data)
-    await session.commit()
-    logger.info(
-        "Gem type created: gem_type={}, name={}", new_gem_type.id, new_gem_type.name
-    )
-    return new_gem_type
+    return await GemTypeService.create_gem_type(data=data, session=session)
 
 
 # Авторизаци (проверка на админа)
@@ -40,27 +32,18 @@ async def create_gem_type(data: GemTypeRequest, session: SessionDep):
     status_code=status.HTTP_201_CREATED,
 )
 async def create_many_types(data: list[GemTypeRequest], session: SessionDep):
-    await GemTypeRepository(session).add_bulk(data)
-    await session.commit()
-    logger.info("Gem types created in bulk: count={}", len(data))
+    await GemTypeService.create_many_types(data=data, session=session)
 
 
 # Авторизаци (проверка на админа)
 @router.patch("/{gem_type_id}")
 async def update_gem_type(gem_type_id: int, data: GemTypeUpdate, session: SessionDep):
-    updated_gem_type = await GemTypeRepository(session).update(gem_type_id, data)
-    await session.commit()
-    logger.info(
-        "Gem type updated: gem_type_id={}, name={}",
-        updated_gem_type.id,
-        updated_gem_type.name,
+    return await GemTypeService.update_gem_type(
+        gem_type_id=gem_type_id, data=data, session=session
     )
-    return updated_gem_type
 
 
 # Авторизаци (проверка на админа)
 @router.delete("/{gem_type_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_gem_type(gem_type_id: int, session: SessionDep):
-    await GemTypeRepository(session).delete(gem_type_id)
-    await session.commit()
-    logger.info("Gem type deleted: gem_type_id={}", gem_type_id)
+    await GemTypeService.delete_gem_type(gem_type_id=gem_type_id, session=session)
