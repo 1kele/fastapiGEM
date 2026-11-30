@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from loguru import logger
@@ -30,7 +31,34 @@ class OfferService:
         if expires_at <= datetime.now(UTC):
             raise RequestExpiredError("Request has expired")
 
-        return await OfferRepository(session).add(data)
+        new_offer = await OfferRepository(session).add(data)
+
+        await session.commit()
+        logger.info(
+            "Offer created: offer_id={}, creator_id={}", new_offer.id, data.seller_id
+        )
+
+        return new_offer
+
+    @staticmethod
+    async def get_offer_by_request_id(
+        request_id: int, offset: int, limit: int, session: AsyncSession
+    ) -> Sequence[OfferORM]:
+        return await OfferRepository(session).get_all(
+            request_id=request_id, offset=offset, limit=limit
+        )
+
+    @staticmethod
+    async def get_my_offers(
+        current_user_id: int, offset: int, limit: int, session: AsyncSession
+    ) -> Sequence[OfferORM]:
+        return await OfferRepository(session).get_all(
+            seller_id=current_user_id, offset=offset, limit=limit
+        )
+
+    @staticmethod
+    async def get_offer_by_id(offer_id: int, session: AsyncSession) -> OfferORM:
+        return await OfferRepository(session).get_or_raise(id=offer_id)
 
     @staticmethod
     async def update_offer(
@@ -58,6 +86,13 @@ class OfferService:
             )
 
         updated_offer = await OfferRepository(session).update(id=offer_id, data=data)
+        await session.commit()
+        logger.info(
+            "Offer updated: offer_id={}, user_id={}, fields={}",
+            offer_id,
+            user_id,
+            sorted(data.model_fields_set),
+        )
         return updated_offer
 
     @staticmethod
@@ -72,7 +107,13 @@ class OfferService:
             offer_id=offer_id
         )
 
-        if request.creator_id != request_creator_id:
+        expected_owner_id = (
+            offer.seller_id
+            if target_status == OfferStatus.WITHDRAWN
+            else request.creator_id
+        )
+
+        if expected_owner_id != request_creator_id:
             logger.warning(
                 "Offer status change denied: offer_id={}, actor_id={}, request_creator_id={}, target_status={}",
                 offer_id,
@@ -119,31 +160,48 @@ class OfferService:
     async def accept_offer(
         offer_id: int, request_creator_id: int, session: AsyncSession
     ) -> OfferORM:
-        return await OfferService._check_offer_transition(
+        accepted_offer = await OfferService._check_offer_transition(
             offer_id=offer_id,
             request_creator_id=request_creator_id,
             target_status=OfferStatus.ACCEPTED,
             session=session,
         )
+        await session.commit()
+        logger.info(
+            "Offer accepted: offer_id={}, by user_id={}", offer_id, request_creator_id
+        )
+        return accepted_offer
 
     @staticmethod
     async def reject_offer(
         offer_id: int, request_creator_id: int, session: AsyncSession
     ) -> OfferORM:
-        return await OfferService._check_offer_transition(
+        rejected_offer = await OfferService._check_offer_transition(
             offer_id=offer_id,
             request_creator_id=request_creator_id,
             target_status=OfferStatus.REJECTED,
             session=session,
         )
+        await session.commit()
+        logger.info(
+            "Offer rejected: offer_id={}, by user_id={}", offer_id, request_creator_id
+        )
+
+        return rejected_offer
 
     @staticmethod
     async def withdraw_offer(
         offer_id: int, request_creator_id: int, session: AsyncSession
     ) -> OfferORM:
-        return await OfferService._check_offer_transition(
+        withdraw_offer = await OfferService._check_offer_transition(
             offer_id=offer_id,
             request_creator_id=request_creator_id,
             target_status=OfferStatus.WITHDRAWN,
             session=session,
         )
+        await session.commit()
+        logger.info(
+            "Offer withdrawn: offer_id={}, by user_id={}", offer_id, request_creator_id
+        )
+
+        return withdraw_offer
