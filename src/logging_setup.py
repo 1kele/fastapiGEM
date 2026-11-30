@@ -1,9 +1,11 @@
 import os
 import sys
+
 from loguru import logger
 
+
 def setup_logging():
-    env = os.getenv("APP_ENV", "dev")   # dev или prod
+    env = os.getenv("APP_ENV", "dev")  # dev или prod
     level = os.getenv("LOG_LEVEL", "INFO")
 
     logger.remove()  # убираем дефолтный sink
@@ -13,8 +15,8 @@ def setup_logging():
         logger.add(
             sys.stdout,
             level=level,
-            serialize=True,   # JSON формат
-            enqueue=True      # безопасно в потоках
+            serialize=True,  # JSON формат
+            enqueue=True,  # безопасно в потоках
         )
     else:
         # В деве → красивые цветные логи

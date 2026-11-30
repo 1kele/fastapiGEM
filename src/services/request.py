@@ -1,11 +1,11 @@
 from datetime import UTC, datetime
 
+from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from loguru import logger
 from src.enums.request_sort import RequestSortField
-from src.enums.sort import Sort
 from src.enums.request_status import RequestStatus
+from src.enums.sort import Sort
 from src.exceptions.base import PermissionDeniedError
 from src.exceptions.request import InvalidStatusTransitionError, InvalidWeightRangeError
 from src.models import RequestsORM
@@ -27,7 +27,12 @@ class RequestServices:
         request = await RequestRepository(session).get_or_raise(id=request_id)
 
         if request.creator_id != user_id:
-            logger.warning("Request access denied: request_id={}, actor_id={}, request_owner_id={}", request_id, user_id, request.creator_id)
+            logger.warning(
+                "Request access denied: request_id={}, actor_id={}, request_owner_id={}",
+                request_id,
+                user_id,
+                request.creator_id,
+            )
             raise PermissionDeniedError("You cannot edit another request")
 
         return request
@@ -41,7 +46,12 @@ class RequestServices:
         )
 
         if request.status != RequestStatus.CREATED:
-            logger.info("Request cancelling rejected: request_id={}, current_status={}, actor_id={}", request_id, request.status, user_id)
+            logger.info(
+                "Request cancelling rejected: request_id={}, current_status={}, actor_id={}",
+                request_id,
+                request.status,
+                user_id,
+            )
             raise InvalidStatusTransitionError(
                 f"Cannot cancel request with status {request.status}"
             )

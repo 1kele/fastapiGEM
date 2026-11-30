@@ -1,9 +1,9 @@
 from fastapi import FastAPI
 
-from middlewares.logging import LoggingMiddleware
-from src.logging_setup import setup_logging
 from src.exception_handlers import app_error_handler
 from src.exceptions.base import AppError
+from src.logging_setup import setup_logging
+from src.middlewares.logging import LoggingMiddleware
 from src.routers.city import router as city_router
 from src.routers.gem_type import router as gem_type_router
 from src.routers.offer import request_offer_router

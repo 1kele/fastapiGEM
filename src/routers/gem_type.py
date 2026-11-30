@@ -1,6 +1,6 @@
 from fastapi import APIRouter, status
-
 from loguru import logger
+
 from src.database import SessionDep
 from src.depends import PaginationDep
 from src.repositories.gem_type import GemTypeRepository
@@ -28,7 +28,9 @@ async def get_gem_types(session: SessionDep, pagination: PaginationDep):
 async def create_gem_type(data: GemTypeRequest, session: SessionDep):
     new_gem_type = await GemTypeRepository(session).add(data)
     await session.commit()
-    logger.info("Gem type created: gem_type={}, name={}", new_gem_type.id, new_gem_type.name)
+    logger.info(
+        "Gem type created: gem_type={}, name={}", new_gem_type.id, new_gem_type.name
+    )
     return new_gem_type
 
 
@@ -48,7 +50,11 @@ async def create_many_types(data: list[GemTypeRequest], session: SessionDep):
 async def update_gem_type(gem_type_id: int, data: GemTypeUpdate, session: SessionDep):
     updated_gem_type = await GemTypeRepository(session).update(gem_type_id, data)
     await session.commit()
-    logger.info("Gem type updated: gem_type_id={}, name={}", updated_gem_type.id, updated_gem_type.name)
+    logger.info(
+        "Gem type updated: gem_type_id={}, name={}",
+        updated_gem_type.id,
+        updated_gem_type.name,
+    )
     return updated_gem_type
 
 

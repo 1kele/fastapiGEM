@@ -1,6 +1,6 @@
 from fastapi import APIRouter, status
-
 from loguru import logger
+
 from src.database import SessionDep
 from src.depends import CurrentUserDep, PaginationDep, RequestFilterDep
 from src.enums.request_sort import RequestSortField
@@ -25,7 +25,11 @@ async def create_request(
         RequestCreateInternal(**data.model_dump(), creator_id=current_user.id)
     )
     await session.commit()
-    logger.info("Request created: request_id={}, creator_id={}", new_request.id, new_request.creator_id)
+    logger.info(
+        "Request created: request_id={}, creator_id={}",
+        new_request.id,
+        new_request.creator_id,
+    )
     return new_request
 
 
@@ -76,7 +80,12 @@ async def update_request(
         request_id=request_id, data=data, user_id=current_user.id, session=session
     )
     await session.commit()
-    logger.info("Request updated: request_id={}, user_id={}, fields={}", request_id, current_user.id, sorted(data.model_fields_set))
+    logger.info(
+        "Request updated: request_id={}, user_id={}, fields={}",
+        request_id,
+        current_user.id,
+        sorted(data.model_fields_set),
+    )
     return updated_request
 
 
@@ -89,7 +98,9 @@ async def cancelled_request(
         request_id=request_id, user_id=current_user.id, session=session
     )
     await session.commit()
-    logger.info("Request cancelled: request_id={}, by user_id={}", request_id, current_user.id)
+    logger.info(
+        "Request cancelled: request_id={}, by user_id={}", request_id, current_user.id
+    )
 
 
 # Авторизация(проверка владельца)
@@ -101,4 +112,6 @@ async def delete_request(
         request_id=request_id, user_id=current_user.id, session=session
     )
     await session.commit()
-    logger.info("Request deleted: request_id={}, by user_id={}", request_id, current_user.id)
+    logger.info(
+        "Request deleted: request_id={}, by user_id={}", request_id, current_user.id
+    )

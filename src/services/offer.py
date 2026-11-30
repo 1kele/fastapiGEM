@@ -1,16 +1,15 @@
-from datetime import datetime
+from datetime import UTC, datetime
 
-from dateutil.tz import UTC
-from sqlalchemy.ext.asyncio import AsyncSession
 from loguru import logger
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from models import OfferORM
-from src.exceptions.request import RequestExpiredError
-from src.repositories.request import RequestRepository
 from src.enums.offer_status import OfferStatus
 from src.enums.request_status import RequestStatus
 from src.exceptions.base import InvalidStatusTransitionError, PermissionDeniedError
+from src.exceptions.request import RequestExpiredError
+from src.models import OfferORM
 from src.repositories.offer import OfferRepository
+from src.repositories.request import RequestRepository
 from src.schemas.offer import OfferCreateInternal, OfferStatusChange, OfferUpdate
 
 
@@ -40,10 +39,20 @@ class OfferService:
         offer = await OfferRepository(session).get_or_raise(id=offer_id)
 
         if offer.seller_id != user_id:
-            logger.warning("Offer access denied: offer_id={}, actor_id={}, offer_owner_id={}", offer_id, user_id, offer.seller_id)
+            logger.warning(
+                "Offer access denied: offer_id={}, actor_id={}, offer_owner_id={}",
+                offer_id,
+                user_id,
+                offer.seller_id,
+            )
             raise PermissionDeniedError("You can not edit offer that are not your own")
         if offer.status != OfferStatus.PENDING:
-            logger.info("Offer update rejected: offer_id={}, actor_id={}, current_status={}", offer_id, offer.seller_id, offer.status)
+            logger.info(
+                "Offer update rejected: offer_id={}, actor_id={}, current_status={}",
+                offer_id,
+                offer.seller_id,
+                offer.status,
+            )
             raise InvalidStatusTransitionError(
                 "You can not edit offer that is not in pending status"
             )
@@ -64,19 +73,38 @@ class OfferService:
         )
 
         if request.creator_id != request_creator_id:
-            logger.warning("Offer status change denied: offer_id={}, actor_id={}, request_creator_id={}, target_status={}", offer_id, request_creator_id, request.creator_id, target_status.value)
+            logger.warning(
+                "Offer status change denied: offer_id={}, actor_id={}, request_creator_id={}, target_status={}",
+                offer_id,
+                request_creator_id,
+                request.creator_id,
+                target_status.value,
+            )
             raise PermissionDeniedError(
                 f"You cannot {target_status.value} another seller's offer"
             )
 
         if request.status != RequestStatus.CREATED:
-            logger.info("Offer status change rejected: offer_id={}, request_id={}, request_status={}, actor_id={}, target_status={}", offer_id, request.id, request.status, request_creator_id, target_status.value)
+            logger.info(
+                "Offer status change rejected: offer_id={}, request_id={}, request_status={}, actor_id={}, target_status={}",
+                offer_id,
+                request.id,
+                request.status,
+                request_creator_id,
+                target_status.value,
+            )
             raise InvalidStatusTransitionError(
                 f"You cannot {target_status.value} request with status {request.status}"
             )
 
         if offer.status != OfferStatus.PENDING:
-            logger.info("Offer status change rejected: offer_id={}, actor_id={}, current_status={}, target_status={}", offer_id, offer.seller_id, offer.status, target_status.value)
+            logger.info(
+                "Offer status change rejected: offer_id={}, actor_id={}, current_status={}, target_status={}",
+                offer_id,
+                offer.seller_id,
+                offer.status,
+                target_status.value,
+            )
             raise InvalidStatusTransitionError(
                 f"You cannot {target_status.value} offer with status {offer.status.value}"
             )

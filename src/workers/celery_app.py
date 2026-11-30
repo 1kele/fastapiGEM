@@ -1,4 +1,4 @@
-from celery import Celery
+from celery import Celery  # type: ignore[import-untyped]
 
 from src.config import setting
 from src.workers.schedule import BEAT_SCHEDULE

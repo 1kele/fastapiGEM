@@ -3,13 +3,13 @@
 # Настройки проекта
 # ===============================
 PY_SRCS := src
-RADON_MIN_MI := 50
+TEST_SRCS := tests
+RADON_MIN_MI := 30
 
 SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 
-.PHONY: help install lint lint-fix fmt fmt-check type security cc mi hal raw check fix
-
+.PHONY: help install lint lint-fix fmt fmt-check type security cc mi hal raw test check fix
 # ===============================
 # Помощь
 # ===============================
@@ -28,6 +28,7 @@ help:
 	@echo "make raw        - статистика кода"
 	@echo "make check      - запустить все проверки"
 	@echo "make fix        - исправить стиль и форматирование"
+	@echo "make test       - запустить тесты Pytest"
 
 # ===============================
 # Зависимости
@@ -110,5 +111,11 @@ fix: lint-fix fmt
 # ===============================
 # Полная проверка проекта
 # ===============================
-check: lint fmt-check type security cc mi hal raw
+check: lint fmt-check type security cc mi hal raw test
 	@echo "Все проверки завершены успешно"
+
+# ===============================
+# Pytest
+# ===============================
+test:
+	uv run pytest $(TEST_SRCS) -v

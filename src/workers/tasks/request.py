@@ -1,7 +1,8 @@
 import asyncio
 
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from loguru import logger
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
 from src.config import setting
 from src.services.request import RequestServices
 from src.workers.celery_app import celery_app
