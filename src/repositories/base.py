@@ -11,7 +11,6 @@ from src.exceptions.base import NotFoundError
 
 class BaseRepository[ModelT: Base]:
     model: type[ModelT]
-    schema: type[BaseModel]
 
     def __init__(self, session: AsyncSession):
         self.session = session

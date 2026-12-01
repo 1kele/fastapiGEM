@@ -9,12 +9,11 @@ from src.enums.request_status import RequestStatus
 from src.enums.sort import Sort
 from src.models import RequestsORM
 from src.repositories.base import BaseRepository
-from src.schemas.request import RequestFilter, RequestResponse
+from src.schemas.request import RequestFilter
 
 
 class RequestRepository(BaseRepository[RequestsORM]):
     model = RequestsORM
-    schema = RequestResponse
 
     async def get_filter_by(
         self,
