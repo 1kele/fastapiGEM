@@ -137,7 +137,7 @@ async def test_accept_offer_success(client, offer_1, gem_request1, auth_user, us
     assert offer_1.status == OfferStatus.PENDING
 
     response = await client.patch(
-        f"/offers/{offer_1.id}/accepted"
+        f"/offers/{offer_1.id}/accept"
     )
 
     assert response.status_code == 200
@@ -155,7 +155,7 @@ async def test_accept_offer_reject(client, offer_1, gem_request1, auth_user, use
     assert gem_request1.creator_id != user2.id
 
     response = await client.patch(
-        f"/offers/{offer_1.id}/accepted"
+        f"/offers/{offer_1.id}/accept"
     )
 
     assert response.status_code == 403
@@ -167,7 +167,7 @@ async def test_reject_offer_success(client, offer_1, gem_request1, auth_user, us
     assert offer_1.request_id == gem_request1.id
 
     response = await client.patch(
-        f"/offers/{offer_1.id}/rejected"
+        f"/offers/{offer_1.id}/reject"
     )
 
     assert response.status_code == 200
@@ -185,7 +185,7 @@ async def test_reject_offer_reject(client, offer_1, gem_request1, auth_user, use
     assert gem_request1.creator_id != user2.id
 
     response = await client.patch(
-        f"/offers/{offer_1.id}/rejected"
+        f"/offers/{offer_1.id}/reject"
     )
 
     assert response.status_code == 403
@@ -197,7 +197,7 @@ async def test_withdraw_offer_success(client, offer_1, gem_request1, auth_user, 
     assert offer_1.request_id == gem_request1.id
 
     response = await client.patch(
-        f"/offers/{offer_1.id}/withdrawn"
+        f"/offers/{offer_1.id}/withdraw"
     )
 
     assert response.status_code == 200
@@ -215,7 +215,7 @@ async def test_withdraw_offer_reject(client, offer_1, gem_request1, auth_user, u
     assert gem_request1.creator_id != user2.id
 
     response = await client.patch(
-        f"/offers/{offer_1.id}/withdrawn"
+        f"/offers/{offer_1.id}/withdraw"
     )
 
     assert response.status_code == 403

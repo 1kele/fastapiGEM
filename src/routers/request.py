@@ -77,7 +77,7 @@ async def update_request(
 
 
 # Авторизация
-@router.patch("/cancel/{request_id}", status_code=status.HTTP_200_OK)
+@router.patch("/{request_id}/cancel", status_code=status.HTTP_200_OK)
 async def cancelled_request(
     request_id: int, current_user: CurrentUserDep, service: RequestServiceDep
 ):

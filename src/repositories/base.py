@@ -57,6 +57,8 @@ class BaseRepository[ModelT: Base]:
         if limit:
             stmt = stmt.limit(limit)
 
+        stmt = stmt.order_by(self.model.id)
+
         result = await self.session.execute(stmt)
 
         instance = result.scalars().all()

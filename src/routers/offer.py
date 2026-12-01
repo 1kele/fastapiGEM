@@ -75,7 +75,7 @@ async def update_offer(
 
 # Авторизация(проверка что это запрос у конкретного пользователя)
 # request_creator_id это пользователь кому пришел офер
-@router.patch("/{offer_id}/accepted", response_model=OfferStatusResponse)
+@router.patch("/{offer_id}/accept", response_model=OfferStatusResponse)
 async def accept_offer(
     offer_id: int, current_user: CurrentUserDep, service: OfferServiceDep
 ):
@@ -85,7 +85,7 @@ async def accept_offer(
 
 
 # Авторизация(проверка что это запрос у конкретного пользователя)
-@router.patch("/{offer_id}/rejected", response_model=OfferStatusResponse)
+@router.patch("/{offer_id}/reject", response_model=OfferStatusResponse)
 async def reject_offer(
     offer_id: int, current_user: CurrentUserDep, service: OfferServiceDep
 ):
@@ -95,7 +95,7 @@ async def reject_offer(
 
 
 # Авторизация(проверка что это запрос у конкретного пользователя)
-@router.patch("/{offer_id}/withdrawn", response_model=OfferStatusResponse)
+@router.patch("/{offer_id}/withdraw", response_model=OfferStatusResponse)
 async def withdraw_offer(
     offer_id: int, current_user: CurrentUserDep, service: OfferServiceDep
 ):

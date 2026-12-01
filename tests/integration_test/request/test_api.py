@@ -139,7 +139,7 @@ async def test_update_request_denied(client, gem_request1, auth_user, user2):
 
 async def test_cancelled_request(client, gem_request1, auth_user, user1):
     auth_user(user1)
-    response = await client.patch(f"/requests/cancel/{gem_request1.id}")
+    response = await client.patch(f"/requests/{gem_request1.id}/cancel")
     assert response.status_code == 200
 
     request = await client.get(f"/requests/{gem_request1.id}")
@@ -147,7 +147,7 @@ async def test_cancelled_request(client, gem_request1, auth_user, user1):
 
 async def test_cancelled_request_denied(client, gem_request1, auth_user, user2):
     auth_user(user2)
-    response = await client.patch(f"/requests/cancel/{gem_request1.id}")
+    response = await client.patch(f"/requests/{gem_request1.id}/cancel")
     assert response.status_code == 403
 
 async def test_delete_request(client, gem_request1, auth_user, user1):
