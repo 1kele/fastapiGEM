@@ -4,6 +4,7 @@ from src.depends import CurrentUserDep, OfferServiceDep, PaginationDep
 from src.schemas.offer import (
     OfferCreateInternal,
     OfferRequest,
+    OfferResponse,
     OfferStatusResponse,
     OfferUpdate,
 )
@@ -13,7 +14,9 @@ router = APIRouter(tags=["Offer"], prefix="/offers")
 
 
 # Авторизация
-@request_offer_router.post("/requests/{request_id}/offers")
+@request_offer_router.post(
+    "/requests/{request_id}/offers", response_model=OfferResponse
+)
 async def create_offer(
     data: OfferRequest,
     request_id: int,
@@ -29,7 +32,9 @@ async def create_offer(
     return new_offer
 
 
-@request_offer_router.get("/requests/{request_id}/offers")
+@request_offer_router.get(
+    "/requests/{request_id}/offers", response_model=list[OfferResponse]
+)
 async def get_offer_by_request_id(
     request_id: int, pagination: PaginationDep, service: OfferServiceDep
 ):
@@ -39,7 +44,7 @@ async def get_offer_by_request_id(
 
 
 # Авторизация
-@router.get("/my")
+@router.get("/my", response_model=list[OfferResponse])
 async def get_my_offers(
     service: OfferServiceDep, current_user: CurrentUserDep, pagination: PaginationDep
 ):
@@ -50,13 +55,13 @@ async def get_my_offers(
     )
 
 
-@router.get("/{offer_id}")
+@router.get("/{offer_id}", response_model=OfferResponse)
 async def get_offer_by_id(offer_id: int, service: OfferServiceDep):
     return await service.get_offer_by_id(offer_id=offer_id)
 
 
 # Авторизация(проверка что это предложение у конкретного пользователя)
-@router.patch("/{offer_id}")
+@router.patch("/{offer_id}", response_model=OfferResponse)
 async def update_offer(
     offer_id: int,
     data: OfferUpdate,
@@ -80,7 +85,7 @@ async def accept_offer(
 
 
 # Авторизация(проверка что это запрос у конкретного пользователя)
-@router.patch("/{offer_id}/rejected")
+@router.patch("/{offer_id}/rejected", response_model=OfferStatusResponse)
 async def reject_offer(
     offer_id: int, current_user: CurrentUserDep, service: OfferServiceDep
 ):
@@ -90,7 +95,7 @@ async def reject_offer(
 
 
 # Авторизация(проверка что это запрос у конкретного пользователя)
-@router.patch("/{offer_id}/withdrawn")
+@router.patch("/{offer_id}/withdrawn", response_model=OfferStatusResponse)
 async def withdraw_offer(
     offer_id: int, current_user: CurrentUserDep, service: OfferServiceDep
 ):

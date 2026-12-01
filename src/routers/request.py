@@ -11,6 +11,8 @@ from src.enums.sort import Sort
 from src.schemas.request import (
     RequestCreate,
     RequestCreateInternal,
+    RequestResponse,
+    RequestResponseHidden,
     RequestUpdate,
 )
 
@@ -18,7 +20,7 @@ router = APIRouter(tags=["Request"], prefix="/requests")
 
 
 # Авторизация
-@router.post("/")
+@router.post("/", response_model=RequestResponse)
 async def create_request(
     data: RequestCreate, current_user: CurrentUserDep, service: RequestServiceDep
 ):
@@ -27,7 +29,7 @@ async def create_request(
     )
 
 
-@router.get("/")
+@router.get("/", response_model=list[RequestResponse | RequestResponseHidden])
 async def get_requests(
     service: RequestServiceDep,
     pagination: PaginationDep,
@@ -45,7 +47,7 @@ async def get_requests(
 
 
 # Авторизация
-@router.get("/my")
+@router.get("/my", response_model=list[RequestResponse])
 async def get_my_requests(
     current_user: CurrentUserDep, pagination: PaginationDep, service: RequestServiceDep
 ):
@@ -56,13 +58,13 @@ async def get_my_requests(
     )
 
 
-@router.get("/{request_id}")
+@router.get("/{request_id}", response_model=RequestResponse | RequestResponseHidden)
 async def get_requests_by_id(request_id: int, service: RequestServiceDep):
     return await service.get_requests_by_id(request_id=request_id)
 
 
 # Авторизация(проверка владельца)
-@router.patch("/{request_id}")
+@router.patch("/{request_id}", response_model=RequestResponse)
 async def update_request(
     request_id: int,
     data: RequestUpdate,

@@ -1,3 +1,4 @@
+from decimal import Decimal
 from src.enums.request_status import RequestStatus
 from src.enums.clarity_type import ClarityType
 from src.enums.offer_status import OfferStatus
@@ -34,7 +35,7 @@ async def test_create_offer(client, gem_request1, city, auth_user, user1):
     assert data["city_id"] == city.id
     assert data["request_id"] == gem_request1.id
     assert data["status"] == OfferStatus.PENDING
-    assert data["price"] == 5000.0
+    assert Decimal(data["price"]) == Decimal('5000.0')
     assert data["seller_id"] == user1.id
 
     offer_id = data["id"]
@@ -42,7 +43,7 @@ async def test_create_offer(client, gem_request1, city, auth_user, user1):
     get_offer = await client.get(f"/offers/{offer_id}")
 
     assert get_offer.status_code == 200
-    assert get_offer.json()["price"] == 5000.0
+    assert Decimal(get_offer.json()["price"]) == Decimal('5000.0')
 
 async def test_get_offers_by_request_empty(client, gem_request1):
     response = await client.get(f"/requests/{gem_request1.id}/offers")
