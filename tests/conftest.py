@@ -4,6 +4,7 @@ import pytest
 from httpx import AsyncClient, ASGITransport
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 
+from config import setting
 from src.depends import get_current_user
 from src.enums.clarity_type import ClarityType
 from src.enums.quantity_type import QuantityType
@@ -17,10 +18,11 @@ from src.schemas.offer import OfferResponse
 from src.schemas.request import RequestResponse
 from src.database import get_session, Base
 from src.app import app
+from sqlalchemy.pool import NullPool
 
-TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
+TEST_DATABASE_URL = setting.get_test_db_url()
 
-engine = create_async_engine(TEST_DATABASE_URL)
+engine = create_async_engine(TEST_DATABASE_URL, poolclass=NullPool)
 Test_session = async_sessionmaker(bind=engine, expire_on_commit=False)
 
 @pytest.fixture
@@ -204,7 +206,7 @@ async def offer_2(client, gem_request1, city, auth_user, user1):
             "city_id": city.id,
             "shape": "Pear",
             "color": "Golden Yellow",
-            "origin": "Brazil",
+            "origin": "BRZ",
             "type_quantity": QuantityType.SINGLE,
             "weight": 1.87,
             "size": StoneSize.MEDIUM,
