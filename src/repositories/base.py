@@ -48,7 +48,7 @@ class BaseRepository[ModelT: Base]:
 
     async def get_all(
         self, offset: int, limit: int, **filters: Any
-    ) -> Sequence[ModelT]:
+    ) -> Sequence[ModelT] | None:
         stmt = select(self.model).filter_by(**filters)
 
         if offset:
@@ -62,9 +62,6 @@ class BaseRepository[ModelT: Base]:
         result = await self.session.execute(stmt)
 
         instance = result.scalars().all()
-
-        if not instance:
-            raise NotFoundError("Objects not found")
 
         return instance
 

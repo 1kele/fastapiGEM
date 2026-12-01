@@ -48,7 +48,8 @@ async def test_create_offer(client, gem_request1, city, auth_user, user1):
 async def test_get_offers_by_request_empty(client, gem_request1):
     response = await client.get(f"/requests/{gem_request1.id}/offers")
 
-    assert response.status_code == 404
+    assert response.status_code == 200
+    assert len(response.json()) == 0
 
 async def test_get_offers_by_request_success(client, gem_request1, auth_user, user1, offer_1, offer_2):
     auth_user(user1)
@@ -83,7 +84,8 @@ async def test_get_my_offers_empty(client, auth_user, user1):
     auth_user(user1)
     response = await client.get("/offers/my")
 
-    assert response.status_code == 404
+    assert response.status_code == 200
+    assert len(response.json()) == 0
 
 async def test_get_offer_by_id(client, offer_1):
     response = await client.get(f"/offers/{offer_1.id}")
