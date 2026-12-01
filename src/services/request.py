@@ -2,7 +2,6 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from loguru import logger
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.enums.request_sort import RequestSortField
 from src.enums.request_status import RequestStatus
@@ -10,7 +9,6 @@ from src.enums.sort import Sort
 from src.exceptions.base import InvalidStatusTransitionError, PermissionDeniedError
 from src.exceptions.request import InvalidWeightRangeError
 from src.models import RequestsORM
-from src.repositories.request import RequestRepository
 from src.schemas.request import (
     ChangeRequestStatus,
     RequestCreateInternal,
@@ -22,11 +20,14 @@ from src.schemas.request import (
 
 
 class RequestServices:
-    @staticmethod
+    def __init__(self, repository, session):
+        self.repository = repository
+        self.session = session
+
     async def _check_request_ownership(
-        request_id: int, user_id: int, session: AsyncSession
+        self, request_id: int, user_id: int
     ) -> RequestsORM:
-        request = await RequestRepository(session).get_or_raise(id=request_id)
+        request = await self.repository.get_or_raise(id=request_id)
 
         if request.creator_id != user_id:
             logger.warning(
@@ -39,13 +40,8 @@ class RequestServices:
 
         return request
 
-    @staticmethod
-    async def cancel_request(
-        request_id: int, user_id: int, session: AsyncSession
-    ) -> None:
-        request = await RequestServices()._check_request_ownership(
-            request_id, user_id, session
-        )
+    async def cancel_request(self, request_id: int, user_id: int) -> None:
+        request = await self._check_request_ownership(request_id, user_id)
 
         if request.status != RequestStatus.CREATED:
             logger.info(
@@ -58,20 +54,19 @@ class RequestServices:
                 f"Cannot cancel request with status {request.status}"
             )
 
-        await RequestRepository(session).update(
+        await self.repository.update(
             id=request_id, data=ChangeRequestStatus(status=RequestStatus.CANCELLED)
         )
-        await session.commit()
+        await self.session.commit()
         logger.info(
             "Request cancelled: request_id={}, by user_id={}", request_id, user_id
         )
 
-    @staticmethod
     async def update_request(
-        request_id: int, data: RequestUpdate, user_id: int, session: AsyncSession
+        self, request_id: int, data: RequestUpdate, user_id: int
     ) -> RequestsORM:
-        request = await RequestServices()._check_request_ownership(
-            request_id=request_id, user_id=user_id, session=session
+        request = await self._check_request_ownership(
+            request_id=request_id, user_id=user_id
         )
         new_min = data.weight_min if data.weight_min is not None else request.weight_min
         new_max = data.weight_max if data.weight_max is not None else request.weight_max
@@ -79,8 +74,8 @@ class RequestServices:
         if new_min > new_max:
             raise InvalidWeightRangeError("Minimum weight cannot exceed maximum weight")
 
-        result = await RequestRepository(session).update(id=request_id, data=data)
-        await session.commit()
+        result = await self.repository.update(id=request_id, data=data)
+        await self.session.commit()
         logger.info(
             "Request updated: request_id={}, user_id={}, fields={}",
             request_id,
@@ -90,15 +85,10 @@ class RequestServices:
 
         return result
 
-    @staticmethod
-    async def delete_request(
-        request_id: int, user_id: int, session: AsyncSession
-    ) -> None:
-        await RequestServices()._check_request_ownership(
-            request_id=request_id, user_id=user_id, session=session
-        )
-        await RequestRepository(session).delete(id=request_id)
-        await session.commit()
+    async def delete_request(self, request_id: int, user_id: int) -> None:
+        await self._check_request_ownership(request_id=request_id, user_id=user_id)
+        await self.repository.delete(id=request_id)
+        await self.session.commit()
         logger.info(
             "Request deleted: request_id={}, by user_id={}", request_id, user_id
         )
@@ -113,16 +103,15 @@ class RequestServices:
             else RequestResponse.model_validate(request)
         )
 
-    @staticmethod
     async def get_requests_filter_by(
-        session: AsyncSession,
+        self,
         filters: RequestFilter,
         sort_by: RequestSortField | None,
         sort: Sort | None,
         offset: int,
         limit: int,
     ) -> list[RequestResponse | RequestResponseHidden]:
-        get_requests = await RequestRepository(session).get_filter_by(
+        get_requests = await self.repository.get_filter_by(
             filters=filters,
             sort_by=sort_by,
             sort=sort,
@@ -137,29 +126,22 @@ class RequestServices:
 
         return result
 
-    @staticmethod
     async def get_requests_by_id(
-        request_id: int, session: AsyncSession
+        self, request_id: int
     ) -> RequestResponse | RequestResponseHidden:
-        request = await RequestRepository(session).get_or_raise(id=request_id)
-        return RequestServices._validate_request_visibility(request)
+        request = await self.repository.get_or_raise(id=request_id)
+        return self._validate_request_visibility(request)
 
-    @staticmethod
-    async def set_request_expired(session: AsyncSession) -> int:
+    async def set_request_expired(self) -> int:
         current_time = datetime.now(UTC)
-        result = await RequestRepository(session).set_expire_status(
-            current_time=current_time
-        )
-        await session.commit()
+        result = await self.repository.set_expire_status(current_time=current_time)
+        await self.session.commit()
 
         return result.rowcount
 
-    @staticmethod
-    async def create_request(
-        data: RequestCreateInternal, session: AsyncSession
-    ) -> RequestsORM:
-        new_request = await RequestRepository(session).add(data)
-        await session.commit()
+    async def create_request(self, data: RequestCreateInternal) -> RequestsORM:
+        new_request = await self.repository.add(data)
+        await self.session.commit()
         logger.info(
             "Request created: request_id={}, creator_id={}",
             new_request.id,
@@ -167,10 +149,9 @@ class RequestServices:
         )
         return new_request
 
-    @staticmethod
     async def get_my_requests(
-        current_user_id: int, limit: int, offset: int, session: AsyncSession
+        self, current_user_id: int, limit: int, offset: int
     ) -> Sequence[RequestsORM]:
-        return await RequestRepository(session).get_all(
+        return await self.repository.get_all(
             creator_id=current_user_id, offset=offset, limit=limit
         )

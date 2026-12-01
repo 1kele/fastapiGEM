@@ -1,7 +1,11 @@
 from fastapi import APIRouter, status
 
-from src.database import SessionDep
-from src.depends import CurrentUserDep, PaginationDep, RequestFilterDep
+from src.depends import (
+    CurrentUserDep,
+    PaginationDep,
+    RequestFilterDep,
+    RequestServiceDep,
+)
 from src.enums.request_sort import RequestSortField
 from src.enums.sort import Sort
 from src.schemas.request import (
@@ -9,7 +13,6 @@ from src.schemas.request import (
     RequestCreateInternal,
     RequestUpdate,
 )
-from src.services.request import RequestServices
 
 router = APIRouter(tags=["Request"], prefix="/requests")
 
@@ -17,24 +20,22 @@ router = APIRouter(tags=["Request"], prefix="/requests")
 # Авторизация
 @router.post("/")
 async def create_request(
-    data: RequestCreate, current_user: CurrentUserDep, session: SessionDep
+    data: RequestCreate, current_user: CurrentUserDep, service: RequestServiceDep
 ):
-    return await RequestServices.create_request(
+    return await service.create_request(
         data=RequestCreateInternal(**data.model_dump(), creator_id=current_user.id),
-        session=session,
     )
 
 
 @router.get("/")
 async def get_requests(
-    session: SessionDep,
+    service: RequestServiceDep,
     pagination: PaginationDep,
     filters: RequestFilterDep,
     sort_by: RequestSortField | None = None,
     sort: Sort | None = None,
 ):
-    return await RequestServices.get_requests_filter_by(
-        session=session,
+    return await service.get_requests_filter_by(
         filters=filters,
         sort_by=sort_by,
         sort=sort,
@@ -46,21 +47,18 @@ async def get_requests(
 # Авторизация
 @router.get("/my")
 async def get_my_requests(
-    current_user: CurrentUserDep, pagination: PaginationDep, session: SessionDep
+    current_user: CurrentUserDep, pagination: PaginationDep, service: RequestServiceDep
 ):
-    return await RequestServices.get_my_requests(
+    return await service.get_my_requests(
         current_user_id=current_user.id,
         offset=pagination.offset,
         limit=pagination.limit,
-        session=session,
     )
 
 
 @router.get("/{request_id}")
-async def get_requests_by_id(request_id: int, session: SessionDep):
-    return await RequestServices.get_requests_by_id(
-        request_id=request_id, session=session
-    )
+async def get_requests_by_id(request_id: int, service: RequestServiceDep):
+    return await service.get_requests_by_id(request_id=request_id)
 
 
 # Авторизация(проверка владельца)
@@ -69,28 +67,24 @@ async def update_request(
     request_id: int,
     data: RequestUpdate,
     current_user: CurrentUserDep,
-    session: SessionDep,
+    service: RequestServiceDep,
 ):
-    return await RequestServices().update_request(
-        request_id=request_id, data=data, user_id=current_user.id, session=session
+    return await service.update_request(
+        request_id=request_id, data=data, user_id=current_user.id
     )
 
 
 # Авторизация
 @router.patch("/cancel/{request_id}", status_code=status.HTTP_200_OK)
 async def cancelled_request(
-    request_id: int, current_user: CurrentUserDep, session: SessionDep
+    request_id: int, current_user: CurrentUserDep, service: RequestServiceDep
 ):
-    await RequestServices().cancel_request(
-        request_id=request_id, user_id=current_user.id, session=session
-    )
+    await service.cancel_request(request_id=request_id, user_id=current_user.id)
 
 
 # Авторизация(проверка владельца)
 @router.delete("/{request_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_request(
-    request_id: int, current_user: CurrentUserDep, session: SessionDep
+    request_id: int, current_user: CurrentUserDep, service: RequestServiceDep
 ):
-    await RequestServices().delete_request(
-        request_id=request_id, user_id=current_user.id, session=session
-    )
+    await service.delete_request(request_id=request_id, user_id=current_user.id)
