@@ -1,0 +1,92 @@
+from fastapi import APIRouter, status
+
+from src.depends import (
+    CurrentUserDep,
+    PaginationDep,
+    RequestFilterDep,
+    RequestServiceDep,
+)
+from src.enums.request_sort import RequestSortField
+from src.enums.sort import Sort
+from src.schemas.request import (
+    RequestCreate,
+    RequestCreateInternal,
+    RequestResponse,
+    RequestResponseHidden,
+    RequestUpdate,
+)
+
+router = APIRouter(tags=["Request"], prefix="/requests")
+
+
+# Авторизация
+@router.post("/", response_model=RequestResponse)
+async def create_request(
+    data: RequestCreate, current_user: CurrentUserDep, service: RequestServiceDep
+):
+    return await service.create_request(
+        data=RequestCreateInternal(**data.model_dump(), creator_id=current_user.id),
+    )
+
+
+@router.get("/", response_model=list[RequestResponse | RequestResponseHidden])
+async def get_requests(
+    service: RequestServiceDep,
+    pagination: PaginationDep,
+    filters: RequestFilterDep,
+    sort_by: RequestSortField | None = None,
+    sort: Sort | None = None,
+):
+    return await service.get_requests_filter_by(
+        filters=filters,
+        sort_by=sort_by,
+        sort=sort,
+        offset=pagination.offset,
+        limit=pagination.limit,
+    )
+
+
+# Авторизация
+@router.get("/my", response_model=list[RequestResponse])
+async def get_my_requests(
+    current_user: CurrentUserDep, pagination: PaginationDep, service: RequestServiceDep
+):
+    return await service.get_my_requests(
+        current_user_id=current_user.id,
+        offset=pagination.offset,
+        limit=pagination.limit,
+    )
+
+
+@router.get("/{request_id}", response_model=RequestResponse | RequestResponseHidden)
+async def get_requests_by_id(request_id: int, service: RequestServiceDep):
+    return await service.get_requests_by_id(request_id=request_id)
+
+
+# Авторизация(проверка владельца)
+@router.patch("/{request_id}", response_model=RequestResponse)
+async def update_request(
+    request_id: int,
+    data: RequestUpdate,
+    current_user: CurrentUserDep,
+    service: RequestServiceDep,
+):
+    return await service.update_request(
+        request_id=request_id, data=data, user_id=current_user.id
+    )
+
+
+# Авторизация
+@router.patch("/{request_id}/cancel", status_code=status.HTTP_200_OK)
+async def cancelled_request(
+    request_id: int, current_user: CurrentUserDep, service: RequestServiceDep
+):
+    await service.cancel_request(request_id=request_id, user_id=current_user.id)
+
+
+# Авторизация(проверка владельца)
+@router.delete("/{request_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_request(
+    request_id: int, current_user: CurrentUserDep, service: RequestServiceDep
+):
+    await service.delete_request(request_id=request_id, user_id=current_user.id)
