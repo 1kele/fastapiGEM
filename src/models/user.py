@@ -13,6 +13,7 @@ class UserORM(Base):
     first_name: Mapped[str]
     last_name: Mapped[str]
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    hash_password: Mapped[str]
     phone: Mapped[str] = mapped_column(unique=True, nullable=False)
     date_of_birth: Mapped[Date] = mapped_column(Date, nullable=False)
     city_id: Mapped[int] = mapped_column(ForeignKey("cities.id", ondelete="RESTRICT"))

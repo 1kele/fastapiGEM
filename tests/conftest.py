@@ -5,6 +5,7 @@ from httpx import AsyncClient, ASGITransport
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 
 from config import setting
+from schemas.user import UserResponsePublish
 from src.depends import get_current_user
 from src.enums.clarity_type import ClarityType
 from src.enums.quantity_type import QuantityType
@@ -46,47 +47,64 @@ async def client(session: AsyncSession):
         yield ac
 
 @pytest.fixture
-async def user1(session: AsyncSession, city):
-    user = UserORM(
-        city_id=city.id,
-        first_name="John",
-        last_name="Doe",
-        email="john.doe@example.com",
-        phone="+15559876543",
-        date_of_birth=datetime(1995, 6, 15),
-        organization="Global Gems Trading Ltd.",
-        experience=7,
-        address="221B Baker Street, London, UK",
-        passport_photo_storage_key=None,
-        profile_photo_storage_key=None,
-        role=UserRole.USER,
+async def user1(session: AsyncSession, city, client):
+    response = await client.post(
+        "/auth/registry",
+        json={
+            "city_id": city.id,
+            "first_name": "John",
+            "password": "123",
+            "last_name": "Doe",
+            "email": "john.doe@example.com",
+            "phone": "+15559876543",
+            "date_of_birth": datetime(1995, 6, 15).date().isoformat(),
+            "organization": "Global Gems Trading Ltd.",
+            "experience": 7,
+            "address": "221B Baker Street, London, UK"
+        }
     )
 
-    session.add(user)
-    await session.flush()
+    assert response.status_code == 200
 
-    return user
+    await client.post(
+        "/auth/login",
+        json={
+            "email": "john.doe@example.com",
+            "password": "123"
+        }
+    )
+
+    return UserResponsePublish.model_validate(response.json())
 
 @pytest.fixture
-async def user2(session: AsyncSession, city):
-    user = UserORM(
-        city_id=city.id,
-        first_name="Alexander",
-        last_name="Smith",
-        email="alex.smith@example.com",
-        phone="+15551234567",
-        date_of_birth=datetime(1990, 3, 22),
-        organization="Royal Stone Company",
-        experience=12,
-        address="45 Fifth Avenue, New York, USA",
-        passport_photo_storage_key=None,
-        profile_photo_storage_key=None,
-        role=UserRole.USER,
+async def user2(session: AsyncSession, client, city):
+    response = await client.post(
+        "/auth/registry",
+        json={
+            "city_id": city.id,
+            "first_name": "Alexander",
+            "last_name": "Smith",
+            "password": "1234",
+            "email": "alex.smith@example.com",
+            "phone": "+15551234567",
+            "date_of_birth": datetime(1990, 3, 22).date().isoformat(),
+            "organization": "Royal Stone Company",
+            "experience": 12,
+            "address": "45 Fifth Avenue, New York, USA"
+        }
     )
 
-    session.add(user)
-    await session.flush()
-    return user
+    assert response.status_code == 200
+
+    await client.post(
+        "/auth/login",
+        json={
+            "email": "alex.smith@example.com",
+            "password": "1234"
+        }
+    )
+
+    return UserResponsePublish.model_validate(response.json())
 
 @pytest.fixture
 def auth_user():

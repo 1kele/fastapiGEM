@@ -13,7 +13,9 @@ dependencies = [
     "celery>=5.7.0",
     "fastapi>=0.162.5",
     "loguru>=0.8.0",
+    "pwdlib[argon2]>=0.4.2",
     "pydantic-settings>=2.16.2",
+    "pyjwt>=2.15.1",
     "sqlalchemy[asyncio]>=2.1.8",
     "uvicorn>=0.54.0",
 ]

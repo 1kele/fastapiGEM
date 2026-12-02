@@ -6,10 +6,11 @@ from src.enums.user_role import UserRole
 
 
 class UserRequest(BaseModel):
+    email: str
+    password: str
     city_id: int
     first_name: str
     last_name: str
-    email: str
     phone: str
     date_of_birth: datetime
     organization: str
@@ -17,9 +18,43 @@ class UserRequest(BaseModel):
     address: str
 
 
-class UserResponse(UserRequest):
+class UserRequestAdd(BaseModel):
+    email: str
+    hash_password: str
+    city_id: int
+    first_name: str
+    last_name: str
+    phone: str
+    date_of_birth: datetime
+    organization: str
+    experience: int
+    address: str
+
+
+class UserResponsePublish(BaseModel):
     id: int
+    email: str
+    city_id: int
+    first_name: str
+    last_name: str
+    phone: str
+    date_of_birth: datetime
+    organization: str
+    experience: int
+    address: str
     role: UserRole
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class UserResponsePrivate(BaseModel):
+    id: int
+    city_id: int
+    first_name: str
+    last_name: str
+    date_of_birth: datetime
+    organization: str
+    experience: int
 
     model_config = ConfigDict(from_attributes=True)
 

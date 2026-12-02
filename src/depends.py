@@ -1,39 +1,49 @@
-from datetime import datetime
 from typing import Annotated
 
+import jwt
 from fastapi.params import Depends, Query
+from fastapi.security import APIKeyCookie
+from jwt.exceptions import InvalidTokenError
 
+from src.config import setting
 from src.database import SessionDep
-from src.enums.user_role import UserRole
+from src.exceptions.user import InvalidCredentialsError
+from src.models import UserORM
 from src.repositories.city import CityRepository
 from src.repositories.gem_type import GemTypeRepository
 from src.repositories.offer import OfferRepository
 from src.repositories.request import RequestRepository
+from src.repositories.user import UserRepository
 from src.schemas.pagination import PaginationParams
 from src.schemas.request import RequestFilter
-from src.schemas.user import UserResponse
+from src.services.auth import AuthService
 from src.services.city import CityService
 from src.services.gem_type import GemTypeService
 from src.services.offer import OfferService
 from src.services.request import RequestServices
+from src.services.user import UserService
 
-PaginationDep = Annotated[PaginationParams, Query()]
+cookie_scheme = APIKeyCookie(name="access_token", auto_error=False)
 
 
-async def get_current_user():
-    return UserResponse(
-        id=1,
-        city_id=1,
-        first_name="Тестовый",
-        last_name="Пользователь",
-        email="test@example.com",
-        phone="89618239112",
-        date_of_birth=datetime(2000, 12, 12),
-        organization="GemScout",
-        experience=2,
-        address="Тестовый адрес",
-        role=UserRole.USER,
-    )
+async def get_current_user(service: UserServiceDep, token: TokenDep = None) -> UserORM:
+    if not token:
+        raise InvalidCredentialsError
+    try:
+        payload = jwt.decode(token, setting.SECRET_KEY, algorithms=[setting.ALGORITHM])
+        user_id = payload.get("sub")
+        if not isinstance(user_id, str):
+            raise InvalidCredentialsError("Invalid token subject")
+        user_id = int(user_id)
+        if payload.get("type") != "access":
+            raise InvalidCredentialsError
+    except InvalidTokenError:
+        raise InvalidCredentialsError
+    user = await service.get_user_by_id(user_id=user_id)
+    if user is None:
+        raise InvalidCredentialsError
+
+    return user
 
 
 async def get_city_service(session: SessionDep):
@@ -60,9 +70,25 @@ async def get_offer_service(session: SessionDep):
     return service
 
 
-CurrentUserDep = Annotated[UserResponse, Depends(get_current_user)]
+async def get_user_service(session: SessionDep):
+    repository = UserRepository(session)
+    service = UserService(repository=repository, session=session)
+    return service
+
+
+async def get_auth_service(session: SessionDep):
+    repository = UserRepository(session)
+    service = AuthService(user_repository=repository, session=session)
+    return service
+
+
+PaginationDep = Annotated[PaginationParams, Query()]
+CurrentUserDep = Annotated[UserORM, Depends(get_current_user)]
 RequestFilterDep = Annotated[RequestFilter, Query()]
 CityServiceDep = Annotated[CityService, Depends(get_city_service)]
 GemTypeServiceDep = Annotated[GemTypeService, Depends(get_gem_type_service)]
 RequestServiceDep = Annotated[RequestServices, Depends(get_request_service)]
 OfferServiceDep = Annotated[OfferService, Depends(get_offer_service)]
+UserServiceDep = Annotated[UserService, Depends(get_user_service)]
+AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
+TokenDep = Annotated[str | None, Depends(cookie_scheme)]
