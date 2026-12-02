@@ -3,7 +3,7 @@ from typing import Annotated
 import jwt
 from fastapi.params import Depends, Query
 from fastapi.security import APIKeyCookie
-from jwt.exceptions import InvalidTokenError
+from jwt.exceptions import ExpiredSignatureError, InvalidTokenError
 
 from src.config import setting
 from src.database import SessionDep
@@ -28,7 +28,7 @@ cookie_scheme = APIKeyCookie(name="access_token", auto_error=False)
 
 async def get_current_user(service: UserServiceDep, token: TokenDep = None) -> UserORM:
     if not token:
-        raise InvalidCredentialsError
+        raise InvalidCredentialsError("Access token is missing")
     try:
         payload = jwt.decode(token, setting.SECRET_KEY, algorithms=[setting.ALGORITHM])
         user_id = payload.get("sub")
@@ -36,12 +36,12 @@ async def get_current_user(service: UserServiceDep, token: TokenDep = None) -> U
             raise InvalidCredentialsError("Invalid token subject")
         user_id = int(user_id)
         if payload.get("type") != "access":
-            raise InvalidCredentialsError
-    except InvalidTokenError:
-        raise InvalidCredentialsError
+            raise InvalidCredentialsError("Invalid token type")
+    except ExpiredSignatureError as exc:
+        raise InvalidCredentialsError("Access token has expired") from exc
+    except InvalidTokenError as exc:
+        raise InvalidCredentialsError("Invalid credentials") from exc
     user = await service.get_user_by_id(user_id=user_id)
-    if user is None:
-        raise InvalidCredentialsError
 
     return user
 

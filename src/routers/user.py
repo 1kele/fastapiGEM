@@ -23,5 +23,7 @@ async def edit_my_profile(
 
 
 @router.get("/{user_id}", response_model=UserResponsePrivate)
-async def get_user_by_id(user_id: int, session: SessionDep):
+async def get_user_by_id(
+    user_id: int, current_user: CurrentUserDep, session: SessionDep
+):
     return await UserRepository(session).get_or_raise(id=user_id)

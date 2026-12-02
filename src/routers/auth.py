@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Response
 
-from src.depends import AuthServiceDep
+from src.depends import AuthServiceDep, CurrentUserDep
 from src.schemas.auth import UserLogin
 from src.schemas.user import UserRequest, UserResponsePublish
 
@@ -29,6 +29,6 @@ async def login(data: UserLogin, response: Response, service: AuthServiceDep):
 
 
 @router.post("/logout")
-async def logout(response: Response):
+async def logout(current_user: CurrentUserDep, response: Response):
     response.delete_cookie("access_token")
     return {"massage": "Successfully logged out"}

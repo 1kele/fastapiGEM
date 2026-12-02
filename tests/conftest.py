@@ -11,7 +11,6 @@ from src.enums.clarity_type import ClarityType
 from src.enums.quantity_type import QuantityType
 from src.enums.stone_size import StoneSize
 from src.enums.treatment_type import TreatmentType
-from src.enums.user_role import UserRole
 from src.models import UserORM
 from src.schemas.city import CityResponse
 from src.schemas.gem_type import GemTypeResponse
@@ -43,7 +42,7 @@ async def client(session: AsyncSession):
         yield session
     app.dependency_overrides[get_session] = override_get_session
 
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="https://test") as ac:
         yield ac
 
 @pytest.fixture
