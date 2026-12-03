@@ -2,9 +2,12 @@ from datetime import datetime, timedelta
 
 import pytest
 from httpx import AsyncClient, ASGITransport
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 
 from config import setting
+from enums.user_role import UserRole
+from models import CityORM
 from schemas.user import UserResponsePublish
 from src.depends import get_current_user
 from src.enums.clarity_type import ClarityType
@@ -65,7 +68,7 @@ async def user1(session: AsyncSession, city, client):
 
     assert response.status_code == 200
 
-    await client.post(
+    login = await client.post(
         "/auth/login",
         json={
             "email": "john.doe@example.com",
@@ -73,10 +76,19 @@ async def user1(session: AsyncSession, city, client):
         }
     )
 
-    return UserResponsePublish.model_validate(response.json())
+    assert login.status_code == 200
+
+    stmt = update(UserORM).where(UserORM.id == response.json()["id"]).values(role=UserRole.ADMIN)
+
+    await session.execute(stmt)
+    await session.commit()
+
+    user = await session.get(UserORM, response.json()["id"])
+
+    return UserResponsePublish.model_validate(user)
 
 @pytest.fixture
-async def user2(session: AsyncSession, client, city):
+async def user2(session: AsyncSession, client, city, user1):
     response = await client.post(
         "/auth/registry",
         json={
@@ -95,19 +107,11 @@ async def user2(session: AsyncSession, client, city):
 
     assert response.status_code == 200
 
-    await client.post(
-        "/auth/login",
-        json={
-            "email": "alex.smith@example.com",
-            "password": "1234"
-        }
-    )
-
     return UserResponsePublish.model_validate(response.json())
 
 @pytest.fixture
 def auth_user():
-    def set_user(user: UserORM):
+    def set_user(user: UserResponsePublish):
         app.dependency_overrides[get_current_user] = lambda : user
 
     yield set_user
@@ -115,15 +119,17 @@ def auth_user():
     app.dependency_overrides.pop(get_current_user, None)
 
 @pytest.fixture
-async def city(client):
-    response = await client.post(
-        "/cities/",
-        json={"name": "Москоу", "country_code":"RU"}
-    )
-    return CityResponse(**response.json())
+async def city(session):
+    city = CityORM(name="Moscow", country_code="RUS")
+
+    session.add(city)
+    await session.commit()
+    await session.refresh(city)
+
+    return CityResponse.model_validate(city)
 
 @pytest.fixture
-async def gem_type(client):
+async def gem_type(client, user1):
     response = await client.post(
         "/gem-types/",
         json={"name": "Round", "storage_key": "undefined"}

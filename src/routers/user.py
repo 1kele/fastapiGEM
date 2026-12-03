@@ -3,7 +3,11 @@ from fastapi import APIRouter
 from src.database import SessionDep
 from src.depends import CurrentUserDep
 from src.repositories.user import UserRepository
-from src.schemas.user import UserResponsePrivate, UserResponsePublish, UserUpdate
+from src.schemas.user import (
+    UserResponsePrivate,
+    UserResponsePublish,
+    UserUpdate,
+)
 
 router = APIRouter(tags=["User"], prefix="/user")
 

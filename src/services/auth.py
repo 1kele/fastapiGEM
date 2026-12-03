@@ -19,7 +19,7 @@ from src.schemas.user import UserRequest, UserRequestAdd
 
 class AuthService:
     def __init__(self, user_repository, session):
-        self.user_repository = user_repository
+        self.repository = user_repository
         self.session = session
         self.password_hash = PasswordHash.recommended()
 
@@ -47,7 +47,7 @@ class AuthService:
         hashed_password = self._get_password_hash(data.password)
 
         try:
-            new_user = await self.user_repository.add(
+            new_user = await self.repository.add(
                 UserRequestAdd(
                     **data.model_dump(exclude={"password"}),
                     hash_password=hashed_password,
@@ -68,7 +68,7 @@ class AuthService:
 
     async def login(self, data: UserLogin) -> TokenResponse:
         try:
-            user = await self.user_repository.get_or_raise(email=data.email)
+            user = await self.repository.get_or_raise(email=data.email)
         except NotFoundError:
             logger.info("User with this email doesn't exist")
             raise UserNotExistsError("User with this email doesn't exist")

@@ -4,10 +4,12 @@ import jwt
 from fastapi.params import Depends, Query
 from fastapi.security import APIKeyCookie
 from jwt.exceptions import ExpiredSignatureError, InvalidTokenError
+from loguru import logger
 
 from src.config import setting
 from src.database import SessionDep
-from src.exceptions.user import InvalidCredentialsError
+from src.enums.user_role import UserRole
+from src.exceptions.user import AccessDeniedError, InvalidCredentialsError
 from src.models import UserORM
 from src.repositories.city import CityRepository
 from src.repositories.gem_type import GemTypeRepository
@@ -16,6 +18,7 @@ from src.repositories.request import RequestRepository
 from src.repositories.user import UserRepository
 from src.schemas.pagination import PaginationParams
 from src.schemas.request import RequestFilter
+from src.services.admin import AdminService
 from src.services.auth import AuthService
 from src.services.city import CityService
 from src.services.gem_type import GemTypeService
@@ -28,7 +31,7 @@ cookie_scheme = APIKeyCookie(name="access_token", auto_error=False)
 
 async def get_current_user(service: UserServiceDep, token: TokenDep = None) -> UserORM:
     if not token:
-        raise InvalidCredentialsError("Access token is missing")
+        raise InvalidCredentialsError("You are not authorized")
     try:
         payload = jwt.decode(token, setting.SECRET_KEY, algorithms=[setting.ALGORITHM])
         user_id = payload.get("sub")
@@ -44,6 +47,17 @@ async def get_current_user(service: UserServiceDep, token: TokenDep = None) -> U
     user = await service.get_user_by_id(user_id=user_id)
 
     return user
+
+
+async def get_current_admin(current_user: CurrentUserDep) -> UserORM:
+    if current_user.role != UserRole.ADMIN:
+        logger.warning(
+            "Admin access denied: user_id={}, role={}",
+            current_user.id,
+            current_user.role,
+        )
+        raise AccessDeniedError("Y  ou do not have sufficient permissions")
+    return current_user
 
 
 async def get_city_service(session: SessionDep):
@@ -82,8 +96,15 @@ async def get_auth_service(session: SessionDep):
     return service
 
 
+async def get_admin_service(session: SessionDep):
+    repository = UserRepository(session)
+    service = AdminService(user_repository=repository, session=session)
+    return service
+
+
 PaginationDep = Annotated[PaginationParams, Query()]
 CurrentUserDep = Annotated[UserORM, Depends(get_current_user)]
+AdminDep = Annotated[UserORM, Depends(get_current_admin)]
 RequestFilterDep = Annotated[RequestFilter, Query()]
 CityServiceDep = Annotated[CityService, Depends(get_city_service)]
 GemTypeServiceDep = Annotated[GemTypeService, Depends(get_gem_type_service)]
@@ -91,4 +112,5 @@ RequestServiceDep = Annotated[RequestServices, Depends(get_request_service)]
 OfferServiceDep = Annotated[OfferService, Depends(get_offer_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
+AdminServiceDep = Annotated[AdminService, Depends(get_admin_service)]
 TokenDep = Annotated[str | None, Depends(cookie_scheme)]

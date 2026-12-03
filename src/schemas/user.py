@@ -71,5 +71,10 @@ class UserUpdate(BaseModel):
     address: str | None = None
 
 
-class UserStatusChange(BaseModel):
+class UserRoleUpdate(BaseModel):
+    role: UserRole
+
+
+class UserRoleUpdateResponse(BaseModel):
+    id: int
     role: UserRole

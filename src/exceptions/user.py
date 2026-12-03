@@ -15,3 +15,7 @@ class UserNotExistsError(AuthenticationError):
 
 class WrongPasswordError(AuthenticationError):
     pass
+
+
+class AccessDeniedError(AuthenticationError):
+    pass
