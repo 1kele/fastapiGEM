@@ -14,6 +14,7 @@ from src.models import UserORM
 from src.repositories.city import CityRepository
 from src.repositories.gem_type import GemTypeRepository
 from src.repositories.offer import OfferRepository
+from src.repositories.refresh_token import RefreshTokenRepository
 from src.repositories.request import RequestRepository
 from src.repositories.user import UserRepository
 from src.schemas.pagination import PaginationParams
@@ -27,6 +28,7 @@ from src.services.request import RequestServices
 from src.services.user import UserService
 
 cookie_scheme = APIKeyCookie(name="access_token", auto_error=False)
+get_refresh_token = APIKeyCookie(name="refresh_token", auto_error=False)
 
 
 async def get_current_user(service: UserServiceDep, token: TokenDep = None) -> UserORM:
@@ -92,7 +94,12 @@ async def get_user_service(session: SessionDep):
 
 async def get_auth_service(session: SessionDep):
     repository = UserRepository(session)
-    service = AuthService(user_repository=repository, session=session)
+    token_repository = RefreshTokenRepository(session)
+    service = AuthService(
+        user_repository=repository,
+        refresh_token_repository=token_repository,
+        session=session,
+    )
     return service
 
 
@@ -114,3 +121,4 @@ UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 AdminServiceDep = Annotated[AdminService, Depends(get_admin_service)]
 TokenDep = Annotated[str | None, Depends(cookie_scheme)]
+RefreshTokenDep = Annotated[str | None, Depends(get_refresh_token)]
