@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from src.database import SessionDep
-from src.depends import CurrentUserDep
+from src.depends import CurrentUserDep, UserServiceDep
 from src.repositories.user import UserRepository
 from src.schemas.user import (
     UserResponsePrivate,
@@ -19,10 +19,9 @@ async def get_me(current_user: CurrentUserDep):
 
 @router.patch("/me", response_model=UserResponsePublish)
 async def edit_my_profile(
-    data: UserUpdate, current_user: CurrentUserDep, session: SessionDep
+    data: UserUpdate, current_user: CurrentUserDep, service: UserServiceDep
 ):
-    updated_user = await UserRepository(session).update(id=current_user.id, data=data)
-    await session.commit()
+    updated_user = await service.edit_profile(id=current_user.id, data=data)
     return updated_user
 
 

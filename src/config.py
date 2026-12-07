@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     ALGORITHM: str
     ACCESS_TOKEN_EXPIRE_MINUTES: int
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
+    OAUTH_GOOGLE_CLIENT_SECRET: str
+    OAUTH_GOOGLE_CLIENT_ID: str
+    GOOGLE_TOKEN_URL: str
+    GOOGLE_REDIRECT_URI: str
 
     def get_db_url(self) -> str:
         return f"postgresql+asyncpg://{self.DB_USER}:{self.DB_PASS}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"

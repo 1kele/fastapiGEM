@@ -1,6 +1,7 @@
 from fastapi import APIRouter, status
 
 from src.depends import (
+    CompletedProfileDep,
     CurrentUserDep,
     PaginationDep,
     RequestFilterDep,
@@ -22,7 +23,7 @@ router = APIRouter(tags=["Request"], prefix="/requests")
 # Авторизация
 @router.post("/", response_model=RequestResponse)
 async def create_request(
-    data: RequestCreate, current_user: CurrentUserDep, service: RequestServiceDep
+    data: RequestCreate, current_user: CompletedProfileDep, service: RequestServiceDep
 ):
     return await service.create_request(
         data=RequestCreateInternal(**data.model_dump(), creator_id=current_user.id),
@@ -31,6 +32,7 @@ async def create_request(
 
 @router.get("/", response_model=list[RequestResponse | RequestResponseHidden])
 async def get_requests(
+    current_user: CurrentUserDep,
     service: RequestServiceDep,
     pagination: PaginationDep,
     filters: RequestFilterDep,
@@ -59,7 +61,9 @@ async def get_my_requests(
 
 
 @router.get("/{request_id}", response_model=RequestResponse | RequestResponseHidden)
-async def get_requests_by_id(request_id: int, service: RequestServiceDep):
+async def get_requests_by_id(
+    request_id: int, service: RequestServiceDep, current_user: CurrentUserDep
+):
     return await service.get_requests_by_id(request_id=request_id)
 
 
@@ -68,7 +72,7 @@ async def get_requests_by_id(request_id: int, service: RequestServiceDep):
 async def update_request(
     request_id: int,
     data: RequestUpdate,
-    current_user: CurrentUserDep,
+    current_user: CompletedProfileDep,
     service: RequestServiceDep,
 ):
     return await service.update_request(
@@ -79,7 +83,7 @@ async def update_request(
 # Авторизация
 @router.patch("/{request_id}/cancel", status_code=status.HTTP_200_OK)
 async def cancelled_request(
-    request_id: int, current_user: CurrentUserDep, service: RequestServiceDep
+    request_id: int, current_user: CompletedProfileDep, service: RequestServiceDep
 ):
     await service.cancel_request(request_id=request_id, user_id=current_user.id)
 
@@ -87,6 +91,6 @@ async def cancelled_request(
 # Авторизация(проверка владельца)
 @router.delete("/{request_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_request(
-    request_id: int, current_user: CurrentUserDep, service: RequestServiceDep
+    request_id: int, current_user: CompletedProfileDep, service: RequestServiceDep
 ):
     await service.delete_request(request_id=request_id, user_id=current_user.id)

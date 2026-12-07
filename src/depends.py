@@ -51,6 +51,13 @@ async def get_current_user(service: UserServiceDep, token: TokenDep = None) -> U
     return user
 
 
+async def get_completed_user(current_user: CurrentUserDep):
+    if not current_user.is_profile_completed:
+        raise InvalidCredentialsError("Finish filling out your profile to gain access")
+
+    return current_user
+
+
 async def get_current_admin(current_user: CurrentUserDep) -> UserORM:
     if current_user.role != UserRole.ADMIN:
         logger.warning(
@@ -111,6 +118,7 @@ async def get_admin_service(session: SessionDep):
 
 PaginationDep = Annotated[PaginationParams, Query()]
 CurrentUserDep = Annotated[UserORM, Depends(get_current_user)]
+CompletedProfileDep = Annotated[UserORM, Depends(get_completed_user)]
 AdminDep = Annotated[UserORM, Depends(get_current_admin)]
 RequestFilterDep = Annotated[RequestFilter, Query()]
 CityServiceDep = Annotated[CityService, Depends(get_city_service)]

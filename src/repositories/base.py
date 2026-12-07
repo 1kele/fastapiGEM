@@ -71,6 +71,7 @@ class BaseRepository[ModelT: Base]:
             .filter_by(id=id)
             .values(**data.model_dump(exclude_unset=True))
             .returning(self.model)
+            .execution_options(populate_existing=True)
         )
 
         result = await self.session.execute(stmt)
