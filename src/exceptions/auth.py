@@ -1,4 +1,5 @@
 from src.exceptions.base import (
+    AppError,
     AuthenticationError,
     ConflictError,
     PermissionDeniedError,
@@ -22,4 +23,8 @@ class InvalidEmailError(AuthenticationError):
 
 
 class EmailAlreadyExistsError(ConflictError):
+    pass
+
+
+class InvalidOAuthStateError(AppError):
     pass

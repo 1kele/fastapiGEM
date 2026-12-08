@@ -175,19 +175,21 @@ class AuthService:
         )
 
     @staticmethod
-    def generate_google_oauth_redirect_url():
+    def generate_google_oauth_redirect_url() -> tuple[str, str]:
+        random_state = secrets.token_urlsafe(16)
         query_params = {
             "client_id": setting.OAUTH_GOOGLE_CLIENT_ID,
             "redirect_uri": "http://localhost:8000/auth/google/callback",
             "response_type": "code",
             "scope": "openid profile email",
+            "state": random_state,
         }
 
         query_string = urllib.parse.urlencode(
             query_params, quote_via=urllib.parse.quote
         )
         base_url = "https://accounts.google.com/o/oauth2/v2/auth"
-        return f"{base_url}?{query_string}"
+        return f"{base_url}?{query_string}", random_state
 
     @staticmethod
     def decode_google_token(data: str) -> Mapping[str, Any]:

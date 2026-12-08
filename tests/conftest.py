@@ -1,14 +1,16 @@
 from datetime import datetime, timedelta
+from unittest.mock import Mock, AsyncMock
 
 import pytest
 from httpx import AsyncClient, ASGITransport
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 
-from config import setting
-from enums.user_role import UserRole
-from models import CityORM
-from schemas.user import UserResponsePublish
+from src.config import setting
+from src.enums.user_role import UserRole
+from src.models import CityORM
+from src.schemas.user import UserResponsePublish
+from src.services.auth import AuthService
 from src.depends import get_current_user
 from src.enums.clarity_type import ClarityType
 from src.enums.quantity_type import QuantityType
@@ -265,3 +267,30 @@ async def offer_3(client, gem_request1, city, auth_user, user2):
     )
 
     return OfferResponse(**response.json())
+
+@pytest.fixture
+async def mock_google_decode(monkeypatch):
+    mock = Mock(return_value={
+        "sub": "123456789",
+        "email": "google.user@example.com",
+        "email_verified": True,
+        "given_name": "John",
+        "family_name": "Doe"
+    })
+    monkeypatch.setattr(
+        AuthService,
+        "decode_google_token",
+        mock
+    )
+    return mock
+
+@pytest.fixture
+async def mock_google_exchange(monkeypatch):
+    mock = AsyncMock(return_value="fake_id_token")
+
+    monkeypatch.setattr(
+        AuthService,
+        "exchange_google_code",
+        mock
+    )
+    return mock

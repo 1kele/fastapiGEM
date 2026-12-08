@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Request, Response, status
 from fastapi.responses import RedirectResponse
 
 from src.depends import AuthServiceDep, CurrentUserDep, RefreshTokenDep
+from src.exceptions.auth import InvalidOAuthStateError
 from src.schemas.auth import UserLogin
 from src.schemas.user import UserRequest, UserResponsePublish
 from src.utils.cookies import set_cookies
@@ -49,13 +50,26 @@ async def logout(
 
 
 @router.get("/google/url")
-def get_google_oauth_redirect_url(service: AuthServiceDep):
-    url = service.generate_google_oauth_redirect_url()
+def get_google_oauth_redirect_url(service: AuthServiceDep, response: Response):
+    url, state = service.generate_google_oauth_redirect_url()
+    response.set_cookie(
+        key="__Host-oauth_state",
+        value=state,
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        max_age=300,
+        path="/",
+    )
     return RedirectResponse(url=url, status_code=302)
 
 
 @router.get("/google/callback")
-async def handle_code(code: str, response: Response, service: AuthServiceDep):
+async def handle_code(
+    code: str, state: str, request: Request, response: Response, service: AuthServiceDep
+):
+    if state != request.cookies.get("__Host-oauth_state"):
+        raise InvalidOAuthStateError("Invalid OAuth state")
     google_token = await service.exchange_google_code(code=code)
     tokens = await service.google_login(token=google_token)
 
