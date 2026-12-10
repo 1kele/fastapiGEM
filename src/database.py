@@ -2,6 +2,7 @@ from contextvars import ContextVar
 from typing import Annotated
 
 from fastapi import Depends
+from loguru import logger
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
@@ -29,6 +30,7 @@ def before_cursor_execute(conn, cursor, statement, parameters, context, executem
     counter = db_query_count.get()
     if counter is not None:
         counter["count"] += 1
+        logger.debug("SQL #{}: {}", counter["count"], statement)
 
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]

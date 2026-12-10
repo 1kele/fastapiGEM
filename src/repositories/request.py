@@ -3,6 +3,7 @@ from datetime import datetime
 from operator import and_
 
 from sqlalchemy import select, update
+from sqlalchemy.orm import selectinload
 
 from src.enums.request_sort import RequestSortField
 from src.enums.request_status import RequestStatus
@@ -23,7 +24,7 @@ class RequestRepository(BaseRepository[RequestsORM]):
         offset: int,
         limit: int,
     ) -> Sequence[RequestsORM]:
-        stmt = select(self.model)
+        stmt = select(self.model).options(selectinload(self.model.images))
 
         if filters.stone_id:
             stmt = stmt.where(self.model.stone_id.in_(filters.stone_id))
@@ -90,3 +91,24 @@ class RequestRepository(BaseRepository[RequestsORM]):
         stmt = select(RequestsORM).where(RequestsORM.id == request_id).with_for_update()
         instance = await self.session.execute(stmt)
         return instance.scalar_one_or_none()
+
+    async def get_my_requests(self, creator_id: int, offset: int, limit: int):
+        stmt = (
+            select(self.model)
+            .where(self.model.creator_id == creator_id)
+            .options(selectinload(self.model.images))
+        )
+
+        if offset:
+            stmt = stmt.offset(offset)
+
+        if limit:
+            stmt = stmt.limit(limit)
+
+        stmt = stmt.order_by(self.model.id)
+
+        result = await self.session.execute(stmt)
+
+        instance = result.scalars().all()
+
+        return instance

@@ -141,16 +141,13 @@ class RequestServices:
         result = []
 
         for request in get_requests:
-            request_images = await self.request_image_repository.get_all(
-                request_id=request.id, offset=0, limit=5
-            )
             validated_request = self._validate_request_visibility(request)
             result.append(
                 RequestResponse(
                     **validated_request.model_dump(),
                     images=[
                         RequestImageResponse.model_validate(image)
-                        for image in request_images
+                        for image in request.images
                     ],
                 )
             )
@@ -191,22 +188,18 @@ class RequestServices:
     async def get_my_requests(
         self, current_user_id: int, limit: int, offset: int
     ) -> Sequence[RequestResponse]:
-        get_requests = await self.repository.get_all(
+        get_requests = await self.repository.get_my_requests(
             creator_id=current_user_id, offset=offset, limit=limit
         )
 
         result = []
         for request in get_requests:
-            request_images = await self.request_image_repository.get_all(
-                request_id=request.id, offset=0, limit=5
-            )
-
             result.append(
                 RequestResponse(
                     **RequestResponsePublic.model_validate(request).model_dump(),
                     images=[
                         RequestImageResponse.model_validate(image)
-                        for image in request_images
+                        for image in request.images
                     ],
                 )
             )
