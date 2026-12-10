@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     OAUTH_GOOGLE_CLIENT_ID: str
     GOOGLE_TOKEN_URL: str
     GOOGLE_REDIRECT_URI: str
+    S3_ENDPOINT_URL: str
+    S3_ACCESS_KEY: str
+    S3_SECRET_KEY: str
+    S3_BUCKET_NAME: str
+    S3_REGION: str
 
     def get_db_url(self) -> str:
         return f"postgresql+asyncpg://{self.DB_USER}:{self.DB_PASS}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"

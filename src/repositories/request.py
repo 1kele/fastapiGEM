@@ -85,3 +85,8 @@ class RequestRepository(BaseRepository[RequestsORM]):
             .values(status=RequestStatus.EXPIRED.value)
         )
         return await self.session.execute(stmt)
+
+    async def get_request_for_update(self, request_id: int) -> RequestsORM | None:
+        stmt = select(RequestsORM).where(RequestsORM.id == request_id).with_for_update()
+        instance = await self.session.execute(stmt)
+        return instance.scalar_one_or_none()

@@ -16,6 +16,7 @@ from src.repositories.gem_type import GemTypeRepository
 from src.repositories.offer import OfferRepository
 from src.repositories.refresh_token import RefreshTokenRepository
 from src.repositories.request import RequestRepository
+from src.repositories.request_image import RequestImageRepository
 from src.repositories.user import UserRepository
 from src.schemas.pagination import PaginationParams
 from src.schemas.request import RequestFilter
@@ -26,6 +27,8 @@ from src.services.gem_type import GemTypeService
 from src.services.offer import OfferService
 from src.services.request import RequestServices
 from src.services.user import UserService
+from src.storage.client import S3ClientDep
+from src.storage.s3 import S3Storage
 
 cookie_scheme = APIKeyCookie(name="access_token", auto_error=False)
 get_refresh_token = APIKeyCookie(name="refresh_token", auto_error=False)
@@ -81,9 +84,15 @@ async def get_gem_type_service(session: SessionDep):
     return service
 
 
-async def get_request_service(session: SessionDep):
+async def get_request_service(s3storage: S3StorageDep, session: SessionDep):
     repository = RequestRepository(session)
-    service = RequestServices(repository=repository, session=session)
+    request_image_repository = RequestImageRepository(session)
+    service = RequestServices(
+        repository=repository,
+        request_image_repository=request_image_repository,
+        session=session,
+        s3storage=s3storage,
+    )
     return service
 
 
@@ -116,6 +125,11 @@ async def get_admin_service(session: SessionDep):
     return service
 
 
+async def get_s3_storage(client: S3ClientDep):
+    s3_storage = S3Storage(client=client, bucket_name=setting.S3_BUCKET_NAME)
+    return s3_storage
+
+
 PaginationDep = Annotated[PaginationParams, Query()]
 CurrentUserDep = Annotated[UserORM, Depends(get_current_user)]
 CompletedProfileDep = Annotated[UserORM, Depends(get_completed_user)]
@@ -130,3 +144,4 @@ AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 AdminServiceDep = Annotated[AdminService, Depends(get_admin_service)]
 TokenDep = Annotated[str | None, Depends(cookie_scheme)]
 RefreshTokenDep = Annotated[str | None, Depends(get_refresh_token)]
+S3StorageDep = Annotated[S3Storage, Depends(get_s3_storage)]

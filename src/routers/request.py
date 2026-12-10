@@ -1,4 +1,6 @@
-from fastapi import APIRouter, status
+from typing import Annotated
+
+from fastapi import APIRouter, File, UploadFile, status
 
 from src.depends import (
     CompletedProfileDep,
@@ -28,6 +30,19 @@ async def create_request(
     return await service.create_request(
         data=RequestCreateInternal(**data.model_dump(), creator_id=current_user.id),
     )
+
+
+@router.post("/{request_id}/images")
+async def upload_images(
+    request_id: int,
+    images: Annotated[list[UploadFile], File()],
+    current_user: CompletedProfileDep,
+    service: RequestServiceDep,
+):
+    await service.upload_images(
+        files=images, request_id=request_id, user_id=current_user.id
+    )
+    return {"message": "Successfully added images"}
 
 
 @router.get("/", response_model=list[RequestResponse | RequestResponseHidden])

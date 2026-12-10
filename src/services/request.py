@@ -1,13 +1,26 @@
+import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
+import filetype
+from fastapi import UploadFile
 from loguru import logger
 
 from src.enums.request_sort import RequestSortField
 from src.enums.request_status import RequestStatus
 from src.enums.sort import Sort
-from src.exceptions.base import InvalidStatusTransitionError, PermissionDeniedError
-from src.exceptions.request import InvalidWeightRangeError
+from src.exceptions.base import (
+    InvalidStatusTransitionError,
+    NotFoundError,
+    PermissionDeniedError,
+)
+from src.exceptions.request import (
+    EmptyImageError,
+    ImageLimitExceededError,
+    InvalidWeightRangeError,
+    LargeImageError,
+    UnsupportedImageTypeError,
+)
 from src.models import RequestsORM
 from src.schemas.request import (
     ChangeRequestStatus,
@@ -17,12 +30,18 @@ from src.schemas.request import (
     RequestResponseHidden,
     RequestUpdate,
 )
+from src.schemas.request_image import RequestImageCreate
 
 
 class RequestServices:
-    def __init__(self, repository, session):
+    def __init__(self, repository, request_image_repository, s3storage, session):
         self.repository = repository
+        self.request_image_repository = request_image_repository
+        self.s3storage = s3storage
         self.session = session
+        self.MAX_IMAGES = 5
+        self.MAX_SIZE = 5 * 1024 * 1024
+        self.ALLOWED_FILE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 
     async def _check_request_ownership(
         self, request_id: int, user_id: int
@@ -155,3 +174,89 @@ class RequestServices:
         return await self.repository.get_all(
             creator_id=current_user_id, offset=offset, limit=limit
         )
+
+    def validate_image(self, data: bytes):
+        if not data:
+            raise EmptyImageError("File is empty")
+        if self.MAX_SIZE < len(data):
+            logger.info(
+                "Image is too large: file_size={} MB",
+                (len(data) // (1024 * 1024)),
+            )
+            raise LargeImageError(
+                f"Image is too large. Maximum allowed size is {self.MAX_SIZE // (1024 * 1024)} MB."
+            )
+        kind = filetype.guess(data)
+        if kind is None or kind.mime not in self.ALLOWED_FILE_TYPES:
+            logger.info(
+                "Unsupported file type: file_type={}, ",
+                kind.mime if kind else "unknown",
+            )
+            raise UnsupportedImageTypeError("Unsupported file type")
+
+    async def upload_images(
+        self, files: list[UploadFile], request_id: int, user_id: int
+    ) -> None:
+        uploaded_keys: list[str] = []
+        if len(files) > self.MAX_IMAGES:
+            raise ImageLimitExceededError(
+                f"Too many images uploaded. Maximum allowed is {self.MAX_IMAGES}"
+            )
+        for file in files:
+            data = await file.read(self.MAX_SIZE + 1)
+            self.validate_image(data)
+            await file.seek(0)
+        try:
+            request = await self.repository.get_request_for_update(
+                request_id=request_id
+            )
+            if not request:
+                raise NotFoundError("Request not found")
+            if request.creator_id != user_id:
+                raise PermissionDeniedError(
+                    "You can not edit request that are not your own"
+                )
+
+            (
+                count_images,
+                max_position,
+            ) = await self.request_image_repository.get_request_images_stats(
+                request_id=request_id
+            )
+
+            if count_images + len(files) > self.MAX_IMAGES:
+                raise ImageLimitExceededError(
+                    f"Maximum {self.MAX_IMAGES} images allowed per request"
+                )
+
+            for index, file in enumerate(files, start=max_position + 1):
+                data = await file.read()
+                kind = filetype.guess(data)
+                key = f"request/{request_id}/image/{uuid.uuid4()}"
+
+                await self.s3storage.upload(key=key, data=data, content_type=kind.mime)
+                uploaded_keys.append(key)
+                await self.request_image_repository.add(
+                    RequestImageCreate(
+                        request_id=request_id, storage_key=key, position=index
+                    )
+                )
+            await self.session.commit()
+        except Exception:
+            await self.session.rollback()
+            for key in uploaded_keys:
+                try:
+                    await self.s3storage.delete(key=key)
+                except Exception:  # noqa: BLE001
+                    logger.exception(
+                        "Couldn't delete images: request_id={}, storage_key={}",
+                        request_id,
+                        key,
+                    )
+
+            logger.warning(
+                "Couldn't upload images: request_id={}, count_images={}",
+                request_id,
+                len(files),
+            )
+            raise
