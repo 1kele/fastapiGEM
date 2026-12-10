@@ -20,7 +20,7 @@ from src.models import UserORM
 from src.schemas.city import CityResponse
 from src.schemas.gem_type import GemTypeResponse
 from src.schemas.offer import OfferResponse
-from src.schemas.request import RequestResponse
+from src.schemas.request import RequestResponsePublic
 from src.database import get_session, Base
 from src.app import app
 from sqlalchemy.pool import NullPool
@@ -167,7 +167,7 @@ async def gem_request1(client, gem_type, city, auth_user, user1):
         },
     )
 
-    return RequestResponse(**response.json())
+    return RequestResponsePublic(**response.json())
 
 @pytest.fixture
 async def gem_request2(client, gem_type, city, auth_user, user1):
@@ -197,7 +197,7 @@ async def gem_request2(client, gem_type, city, auth_user, user1):
         },
     )
 
-    return RequestResponse(**response.json())
+    return RequestResponsePublic(**response.json())
 
 @pytest.fixture
 async def offer_1(client, gem_request1, city, auth_user, user1):

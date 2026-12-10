@@ -15,7 +15,7 @@ from src.schemas.request import (
     RequestCreate,
     RequestCreateInternal,
     RequestResponse,
-    RequestResponseHidden,
+    RequestResponsePublic,
     RequestUpdate,
 )
 
@@ -23,7 +23,7 @@ router = APIRouter(tags=["Request"], prefix="/requests")
 
 
 # Авторизация
-@router.post("/", response_model=RequestResponse)
+@router.post("/", response_model=RequestResponsePublic)
 async def create_request(
     data: RequestCreate, current_user: CompletedProfileDep, service: RequestServiceDep
 ):
@@ -45,7 +45,7 @@ async def upload_images(
     return {"message": "Successfully added images"}
 
 
-@router.get("/", response_model=list[RequestResponse | RequestResponseHidden])
+@router.get("/", response_model=list[RequestResponse])
 async def get_requests(
     current_user: CurrentUserDep,
     service: RequestServiceDep,
@@ -75,7 +75,7 @@ async def get_my_requests(
     )
 
 
-@router.get("/{request_id}", response_model=RequestResponse | RequestResponseHidden)
+@router.get("/{request_id}", response_model=RequestResponse)
 async def get_requests_by_id(
     request_id: int, service: RequestServiceDep, current_user: CurrentUserDep
 ):
@@ -83,7 +83,7 @@ async def get_requests_by_id(
 
 
 # Авторизация(проверка владельца)
-@router.patch("/{request_id}", response_model=RequestResponse)
+@router.patch("/{request_id}", response_model=RequestResponsePublic)
 async def update_request(
     request_id: int,
     data: RequestUpdate,

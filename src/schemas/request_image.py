@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class RequestImageCreate(BaseModel):
@@ -7,5 +7,8 @@ class RequestImageCreate(BaseModel):
     position: int = Field(gt=0, le=5)
 
 
-class RequestImageResponse(RequestImageCreate):
+class RequestImageResponse(BaseModel):
     id: int
+    storage_key: str
+    position: int = Field(gt=0, le=5)
+    model_config = ConfigDict(from_attributes=True)

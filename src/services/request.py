@@ -28,9 +28,10 @@ from src.schemas.request import (
     RequestFilter,
     RequestResponse,
     RequestResponseHidden,
+    RequestResponsePublic,
     RequestUpdate,
 )
-from src.schemas.request_image import RequestImageCreate
+from src.schemas.request_image import RequestImageCreate, RequestImageResponse
 
 
 class RequestServices:
@@ -115,11 +116,11 @@ class RequestServices:
     @staticmethod
     def _validate_request_visibility(
         request: RequestsORM,
-    ) -> RequestResponseHidden | RequestResponse:
+    ) -> RequestResponseHidden | RequestResponsePublic:
         return (
             RequestResponseHidden.model_validate(request)
             if request.is_profile_hidden
-            else RequestResponse.model_validate(request)
+            else RequestResponsePublic.model_validate(request)
         )
 
     async def get_requests_filter_by(
@@ -129,7 +130,7 @@ class RequestServices:
         sort: Sort | None,
         offset: int,
         limit: int,
-    ) -> list[RequestResponse | RequestResponseHidden]:
+    ) -> list[RequestResponse]:
         get_requests = await self.repository.get_filter_by(
             filters=filters,
             sort_by=sort_by,
@@ -137,19 +138,38 @@ class RequestServices:
             offset=offset,
             limit=limit,
         )
+        result = []
 
-        result = [
-            RequestServices._validate_request_visibility(request)
-            for request in get_requests
-        ]
+        for request in get_requests:
+            request_images = await self.request_image_repository.get_all(
+                request_id=request.id, offset=0, limit=5
+            )
+            validated_request = self._validate_request_visibility(request)
+            result.append(
+                RequestResponse(
+                    **validated_request.model_dump(),
+                    images=[
+                        RequestImageResponse.model_validate(image)
+                        for image in request_images
+                    ],
+                )
+            )
 
         return result
 
-    async def get_requests_by_id(
-        self, request_id: int
-    ) -> RequestResponse | RequestResponseHidden:
+    async def get_requests_by_id(self, request_id: int) -> RequestResponse:
         request = await self.repository.get_or_raise(id=request_id)
-        return self._validate_request_visibility(request)
+        request_images = await self.request_image_repository.get_all(
+            request_id=request_id, offset=0, limit=5
+        )
+        validated_request = self._validate_request_visibility(request)
+
+        return RequestResponse(
+            **validated_request.model_dump(),
+            images=[
+                RequestImageResponse.model_validate(image) for image in request_images
+            ],
+        )
 
     async def set_request_expired(self) -> int:
         current_time = datetime.now(UTC)
@@ -170,10 +190,28 @@ class RequestServices:
 
     async def get_my_requests(
         self, current_user_id: int, limit: int, offset: int
-    ) -> Sequence[RequestsORM]:
-        return await self.repository.get_all(
+    ) -> Sequence[RequestResponse]:
+        get_requests = await self.repository.get_all(
             creator_id=current_user_id, offset=offset, limit=limit
         )
+
+        result = []
+        for request in get_requests:
+            request_images = await self.request_image_repository.get_all(
+                request_id=request.id, offset=0, limit=5
+            )
+
+            result.append(
+                RequestResponse(
+                    **RequestResponsePublic.model_validate(request).model_dump(),
+                    images=[
+                        RequestImageResponse.model_validate(image)
+                        for image in request_images
+                    ],
+                )
+            )
+
+        return result
 
     def validate_image(self, data: bytes):
         if not data:
