@@ -41,3 +41,10 @@ class S3Storage:
             Bucket=self.bucket_name,
             Key=key,
         )
+
+    async def delete_bulk(self, keys: list[str]):
+        if keys:
+            await self.client.delete_objects(
+                Bucket=self.bucket_name,
+                Delete={"Objects": [{"Key": key} for key in keys], "Quiet": True},
+            )

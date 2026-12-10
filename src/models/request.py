@@ -108,5 +108,5 @@ class RequestsORM(Base):
         nullable=False,
     )
     images: Mapped[list[RequestImageORM]] = relationship(
-        back_populates="request", lazy="raise"
+        back_populates="request", lazy="raise", order_by="RequestImageORM.position"
     )

@@ -8,6 +8,7 @@ from sqlalchemy.orm import selectinload
 from src.enums.request_sort import RequestSortField
 from src.enums.request_status import RequestStatus
 from src.enums.sort import Sort
+from src.exceptions.base import NotFoundError
 from src.models import RequestsORM
 from src.repositories.base import BaseRepository
 from src.schemas.request import RequestFilter
@@ -90,6 +91,8 @@ class RequestRepository(BaseRepository[RequestsORM]):
     async def get_request_for_update(self, request_id: int) -> RequestsORM | None:
         stmt = select(RequestsORM).where(RequestsORM.id == request_id).with_for_update()
         instance = await self.session.execute(stmt)
+        if not instance:
+            raise NotFoundError("Object not found")
         return instance.scalar_one_or_none()
 
     async def get_my_requests(self, creator_id: int, offset: int, limit: int):

@@ -45,6 +45,20 @@ async def upload_images(
     return {"message": "Successfully added images"}
 
 
+@router.delete(
+    "/{request_id}/images/{image_id}", status_code=status.HTTP_204_NO_CONTENT
+)
+async def delete_image(
+    request_id: int,
+    image_id: int,
+    current_user: CompletedProfileDep,
+    service: RequestServiceDep,
+):
+    await service.delete_image(
+        request_id=request_id, user_id=current_user.id, image_id=image_id
+    )
+
+
 @router.get("/", response_model=list[RequestResponse])
 async def get_requests(
     current_user: CurrentUserDep,

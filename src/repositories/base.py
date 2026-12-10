@@ -83,10 +83,14 @@ class BaseRepository[ModelT: Base]:
 
         return instance
 
-    async def delete(self, id: int) -> None:
+    async def delete(self, id: int) -> ModelT:
         stmt = delete(self.model).filter_by(id=id).returning(self.model)
 
         result = await self.session.execute(stmt)
 
-        if not result.scalar_one_or_none():
+        instance = result.scalar_one_or_none()
+
+        if not instance:
             raise NotFoundError("Object not found")
+
+        return instance

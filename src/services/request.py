@@ -45,9 +45,14 @@ class RequestServices:
         self.ALLOWED_FILE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 
     async def _check_request_ownership(
-        self, request_id: int, user_id: int
+        self, request_id: int, user_id: int, for_update: bool = False
     ) -> RequestsORM:
-        request = await self.repository.get_or_raise(id=request_id)
+        if for_update:
+            request = await self.repository.get_request_for_update(
+                request_id=request_id
+            )
+        else:
+            request = await self.repository.get_or_raise(id=request_id)
 
         if request.creator_id != user_id:
             logger.warning(
@@ -61,7 +66,9 @@ class RequestServices:
         return request
 
     async def cancel_request(self, request_id: int, user_id: int) -> None:
-        request = await self._check_request_ownership(request_id, user_id)
+        request = await self._check_request_ownership(
+            request_id=request_id, user_id=user_id
+        )
 
         if request.status != RequestStatus.CREATED:
             logger.info(
@@ -106,11 +113,21 @@ class RequestServices:
         return result
 
     async def delete_request(self, request_id: int, user_id: int) -> None:
-        await self._check_request_ownership(request_id=request_id, user_id=user_id)
+        await self._check_request_ownership(
+            request_id=request_id, user_id=user_id, for_update=True
+        )
+        images = await self.request_image_repository.get_all(
+            request_id=request_id, offset=0, limit=5
+        )
+        keys = [image.storage_key for image in images]
+        await self.s3storage.delete_bulk(keys=keys)
         await self.repository.delete(id=request_id)
         await self.session.commit()
         logger.info(
-            "Request deleted: request_id={}, by user_id={}", request_id, user_id
+            "Request deleted: request_id={}, by user_id={}, count_images={}",
+            request_id,
+            user_id,
+            len(keys),
         )
 
     @staticmethod
@@ -243,11 +260,8 @@ class RequestServices:
             )
             if not request:
                 raise NotFoundError("Request not found")
-            if request.creator_id != user_id:
-                raise PermissionDeniedError(
-                    "You can not edit request that are not your own"
-                )
 
+            await self._check_request_ownership(request_id=request_id, user_id=user_id)
             (
                 count_images,
                 max_position,
@@ -291,3 +305,17 @@ class RequestServices:
                 len(files),
             )
             raise
+
+    async def delete_image(self, request_id: int, user_id: int, image_id: int):
+        await self._check_request_ownership(request_id=request_id, user_id=user_id)
+
+        image = await self.request_image_repository.delete(id=image_id)
+        await self.s3storage.delete(key=image.storage_key)
+        await self.session.commit()
+
+        logger.warning(
+            "Delete request images: request_id={}, image_id={}, user_id={}",
+            request_id,
+            image_id,
+            user_id,
+        )
