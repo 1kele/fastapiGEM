@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 import filetype
 from fastapi import UploadFile
 from loguru import logger
+from sqlalchemy.exc import IntegrityError
 
 from src.enums.request_sort import RequestSortField
 from src.enums.request_status import RequestStatus
@@ -15,6 +16,7 @@ from src.exceptions.base import (
 )
 from src.exceptions.request import (
     ImageLimitExceededError,
+    InvalidReferenceError,
     InvalidWeightRangeError,
 )
 from src.models import RequestsORM
@@ -190,8 +192,17 @@ class RequestServices:
         return result.rowcount
 
     async def create_request(self, data: RequestCreateInternal) -> RequestsORM:
-        new_request = await self.repository.add(data)
-        await self.session.commit()
+        try:
+            new_request = await self.repository.add(data)
+            await self.session.commit()
+        except IntegrityError as exc:
+            await self.session.rollback()
+
+            if getattr(exc.orig, "sqlstate", None) == "23503":
+                raise InvalidReferenceError("Invalid input data") from exc
+
+            raise
+
         logger.info(
             "Request created: request_id={}, creator_id={}",
             new_request.id,

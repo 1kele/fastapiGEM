@@ -23,3 +23,7 @@ class UnsupportedImageTypeError(AppError):
 
 class EmptyImageError(BusinessValidationError):
     pass
+
+
+class InvalidReferenceError(BusinessValidationError):
+    pass
