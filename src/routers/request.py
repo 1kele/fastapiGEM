@@ -1,6 +1,9 @@
-from fastapi import APIRouter, status
+from typing import Annotated
+
+from fastapi import APIRouter, File, UploadFile, status
 
 from src.depends import (
+    CompletedProfileDep,
     CurrentUserDep,
     PaginationDep,
     RequestFilterDep,
@@ -12,7 +15,7 @@ from src.schemas.request import (
     RequestCreate,
     RequestCreateInternal,
     RequestResponse,
-    RequestResponseHidden,
+    RequestResponsePublic,
     RequestUpdate,
 )
 
@@ -20,17 +23,45 @@ router = APIRouter(tags=["Request"], prefix="/requests")
 
 
 # Авторизация
-@router.post("/", response_model=RequestResponse)
+@router.post("/", response_model=RequestResponsePublic)
 async def create_request(
-    data: RequestCreate, current_user: CurrentUserDep, service: RequestServiceDep
+    data: RequestCreate, current_user: CompletedProfileDep, service: RequestServiceDep
 ):
     return await service.create_request(
         data=RequestCreateInternal(**data.model_dump(), creator_id=current_user.id),
     )
 
 
-@router.get("/", response_model=list[RequestResponse | RequestResponseHidden])
+@router.post("/{request_id}/images")
+async def upload_images(
+    request_id: int,
+    images: Annotated[list[UploadFile], File()],
+    current_user: CompletedProfileDep,
+    service: RequestServiceDep,
+):
+    await service.upload_images(
+        files=images, request_id=request_id, user_id=current_user.id
+    )
+    return {"message": "Successfully added images"}
+
+
+@router.delete(
+    "/{request_id}/images/{image_id}", status_code=status.HTTP_204_NO_CONTENT
+)
+async def delete_image(
+    request_id: int,
+    image_id: int,
+    current_user: CompletedProfileDep,
+    service: RequestServiceDep,
+):
+    await service.delete_image(
+        request_id=request_id, user_id=current_user.id, image_id=image_id
+    )
+
+
+@router.get("/", response_model=list[RequestResponse])
 async def get_requests(
+    current_user: CurrentUserDep,
     service: RequestServiceDep,
     pagination: PaginationDep,
     filters: RequestFilterDep,
@@ -58,17 +89,19 @@ async def get_my_requests(
     )
 
 
-@router.get("/{request_id}", response_model=RequestResponse | RequestResponseHidden)
-async def get_requests_by_id(request_id: int, service: RequestServiceDep):
+@router.get("/{request_id}", response_model=RequestResponse)
+async def get_requests_by_id(
+    request_id: int, service: RequestServiceDep, current_user: CurrentUserDep
+):
     return await service.get_requests_by_id(request_id=request_id)
 
 
 # Авторизация(проверка владельца)
-@router.patch("/{request_id}", response_model=RequestResponse)
+@router.patch("/{request_id}", response_model=RequestResponsePublic)
 async def update_request(
     request_id: int,
     data: RequestUpdate,
-    current_user: CurrentUserDep,
+    current_user: CompletedProfileDep,
     service: RequestServiceDep,
 ):
     return await service.update_request(
@@ -79,7 +112,7 @@ async def update_request(
 # Авторизация
 @router.patch("/{request_id}/cancel", status_code=status.HTTP_200_OK)
 async def cancelled_request(
-    request_id: int, current_user: CurrentUserDep, service: RequestServiceDep
+    request_id: int, current_user: CompletedProfileDep, service: RequestServiceDep
 ):
     await service.cancel_request(request_id=request_id, user_id=current_user.id)
 
@@ -87,6 +120,6 @@ async def cancelled_request(
 # Авторизация(проверка владельца)
 @router.delete("/{request_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_request(
-    request_id: int, current_user: CurrentUserDep, service: RequestServiceDep
+    request_id: int, current_user: CompletedProfileDep, service: RequestServiceDep
 ):
     await service.delete_request(request_id=request_id, user_id=current_user.id)

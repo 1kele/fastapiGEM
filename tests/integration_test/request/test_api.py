@@ -102,7 +102,7 @@ async def test_get_requests_by_id_success(client, gem_request1):
     assert response.status_code == 200
     assert response.json()["id"] == gem_request1.id
 
-async def test_get_requests_by_id_denied(client):
+async def test_get_requests_by_id_denied(client, user1):
     response = await client.get(f"/requests/0")
 
     assert response.status_code == 404

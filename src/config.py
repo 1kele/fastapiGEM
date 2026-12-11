@@ -19,6 +19,19 @@ class Settings(BaseSettings):
     TEST_DB_NAME: str
     TEST_DB_USER: str
     TEST_DB_PASS: str
+    SECRET_KEY: str
+    ALGORITHM: str
+    ACCESS_TOKEN_EXPIRE_MINUTES: int
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 30
+    OAUTH_GOOGLE_CLIENT_SECRET: str
+    OAUTH_GOOGLE_CLIENT_ID: str
+    GOOGLE_TOKEN_URL: str
+    GOOGLE_REDIRECT_URI: str
+    S3_ENDPOINT_URL: str
+    S3_ACCESS_KEY: str
+    S3_SECRET_KEY: str
+    S3_BUCKET_NAME: str
+    S3_REGION: str
 
     def get_db_url(self) -> str:
         return f"postgresql+asyncpg://{self.DB_USER}:{self.DB_PASS}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"

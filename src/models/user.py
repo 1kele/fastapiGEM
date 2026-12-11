@@ -1,4 +1,6 @@
-from sqlalchemy import Date, ForeignKey, String
+from datetime import date
+
+from sqlalchemy import CheckConstraint, Date, ForeignKey, String
 from sqlalchemy import Enum as SQLEnum
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -9,16 +11,26 @@ from src.enums.user_role import UserRole
 class UserORM(Base):
     __tablename__ = "users"
 
+    __table_args__ = (
+        CheckConstraint(
+            "hash_password IS NOT NULL OR google_id IS NOT NULL",
+            name="ck_users_auth_method",
+        ),
+    )
+
     id: Mapped[int] = mapped_column(primary_key=True)
     first_name: Mapped[str]
-    last_name: Mapped[str]
+    last_name: Mapped[str | None]
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
-    phone: Mapped[str] = mapped_column(unique=True, nullable=False)
-    date_of_birth: Mapped[Date] = mapped_column(Date, nullable=False)
-    city_id: Mapped[int] = mapped_column(ForeignKey("cities.id", ondelete="RESTRICT"))
-    organization: Mapped[str] = mapped_column(String(255))
-    experience: Mapped[int] = mapped_column(nullable=False)
-    address: Mapped[str] = mapped_column(String(150), nullable=False)
+    hash_password: Mapped[str | None]
+    phone: Mapped[str | None] = mapped_column(unique=True)
+    date_of_birth: Mapped[date | None] = mapped_column(Date)
+    city_id: Mapped[int | None] = mapped_column(
+        ForeignKey("cities.id", ondelete="RESTRICT")
+    )
+    organization: Mapped[str | None] = mapped_column(String(255))
+    experience: Mapped[int | None]
+    address: Mapped[str | None] = mapped_column(String(150))
     passport_photo_storage_key: Mapped[str | None]
     profile_photo_storage_key: Mapped[str | None]
     role: Mapped[UserRole] = mapped_column(
@@ -30,3 +42,7 @@ class UserORM(Base):
         nullable=False,
         default=UserRole.USER,
     )
+    google_id: Mapped[str | None] = mapped_column(
+        String(255), unique=True, nullable=True
+    )
+    is_profile_completed: Mapped[bool] = mapped_column(default=False, nullable=False)

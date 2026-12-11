@@ -1,4 +1,4 @@
-from src.exceptions.base import BusinessValidationError
+from src.exceptions.base import AppError, BusinessValidationError
 
 
 class InvalidWeightRangeError(BusinessValidationError):
@@ -6,4 +6,20 @@ class InvalidWeightRangeError(BusinessValidationError):
 
 
 class RequestExpiredError(BusinessValidationError):
+    pass
+
+
+class ImageLimitExceededError(BusinessValidationError):
+    pass
+
+
+class LargeImageError(AppError):
+    pass
+
+
+class UnsupportedImageTypeError(AppError):
+    pass
+
+
+class EmptyImageError(BusinessValidationError):
     pass

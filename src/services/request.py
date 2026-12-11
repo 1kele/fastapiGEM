@@ -1,13 +1,22 @@
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
+import filetype
+from fastapi import UploadFile
 from loguru import logger
 
 from src.enums.request_sort import RequestSortField
 from src.enums.request_status import RequestStatus
 from src.enums.sort import Sort
-from src.exceptions.base import InvalidStatusTransitionError, PermissionDeniedError
-from src.exceptions.request import InvalidWeightRangeError
+from src.exceptions.base import (
+    InvalidStatusTransitionError,
+    NotFoundError,
+    PermissionDeniedError,
+)
+from src.exceptions.request import (
+    ImageLimitExceededError,
+    InvalidWeightRangeError,
+)
 from src.models import RequestsORM
 from src.schemas.request import (
     ChangeRequestStatus,
@@ -15,19 +24,32 @@ from src.schemas.request import (
     RequestFilter,
     RequestResponse,
     RequestResponseHidden,
+    RequestResponsePublic,
     RequestUpdate,
 )
+from src.schemas.request_image import RequestImageCreate, RequestImageResponse
+from src.utils.images import generate_request_image_storage_key, validate_image
 
 
 class RequestServices:
-    def __init__(self, repository, session):
+    def __init__(self, repository, request_image_repository, s3storage, session):
         self.repository = repository
+        self.request_image_repository = request_image_repository
+        self.s3storage = s3storage
         self.session = session
+        self.MAX_IMAGES = 5
+        self.MAX_SIZE = 5 * 1024 * 1024
+        self.ALLOWED_FILE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 
     async def _check_request_ownership(
-        self, request_id: int, user_id: int
+        self, request_id: int, user_id: int, for_update: bool = False
     ) -> RequestsORM:
-        request = await self.repository.get_or_raise(id=request_id)
+        if for_update:
+            request = await self.repository.get_request_for_update(
+                request_id=request_id
+            )
+        else:
+            request = await self.repository.get_or_raise(id=request_id)
 
         if request.creator_id != user_id:
             logger.warning(
@@ -41,7 +63,9 @@ class RequestServices:
         return request
 
     async def cancel_request(self, request_id: int, user_id: int) -> None:
-        request = await self._check_request_ownership(request_id, user_id)
+        request = await self._check_request_ownership(
+            request_id=request_id, user_id=user_id
+        )
 
         if request.status != RequestStatus.CREATED:
             logger.info(
@@ -86,21 +110,31 @@ class RequestServices:
         return result
 
     async def delete_request(self, request_id: int, user_id: int) -> None:
-        await self._check_request_ownership(request_id=request_id, user_id=user_id)
+        await self._check_request_ownership(
+            request_id=request_id, user_id=user_id, for_update=True
+        )
+        images = await self.request_image_repository.get_all(
+            request_id=request_id, offset=0, limit=5
+        )
+        keys = [image.storage_key for image in images]
+        await self.s3storage.delete_bulk(keys=keys)
         await self.repository.delete(id=request_id)
         await self.session.commit()
         logger.info(
-            "Request deleted: request_id={}, by user_id={}", request_id, user_id
+            "Request deleted: request_id={}, by user_id={}, count_images={}",
+            request_id,
+            user_id,
+            len(keys),
         )
 
     @staticmethod
     def _validate_request_visibility(
         request: RequestsORM,
-    ) -> RequestResponseHidden | RequestResponse:
+    ) -> RequestResponseHidden | RequestResponsePublic:
         return (
             RequestResponseHidden.model_validate(request)
             if request.is_profile_hidden
-            else RequestResponse.model_validate(request)
+            else RequestResponsePublic.model_validate(request)
         )
 
     async def get_requests_filter_by(
@@ -110,7 +144,7 @@ class RequestServices:
         sort: Sort | None,
         offset: int,
         limit: int,
-    ) -> list[RequestResponse | RequestResponseHidden]:
+    ) -> list[RequestResponse]:
         get_requests = await self.repository.get_filter_by(
             filters=filters,
             sort_by=sort_by,
@@ -118,19 +152,35 @@ class RequestServices:
             offset=offset,
             limit=limit,
         )
+        result = []
 
-        result = [
-            RequestServices._validate_request_visibility(request)
-            for request in get_requests
-        ]
+        for request in get_requests:
+            validated_request = self._validate_request_visibility(request)
+            result.append(
+                RequestResponse(
+                    **validated_request.model_dump(),
+                    images=[
+                        RequestImageResponse.model_validate(image)
+                        for image in request.images
+                    ],
+                )
+            )
 
         return result
 
-    async def get_requests_by_id(
-        self, request_id: int
-    ) -> RequestResponse | RequestResponseHidden:
+    async def get_requests_by_id(self, request_id: int) -> RequestResponse:
         request = await self.repository.get_or_raise(id=request_id)
-        return self._validate_request_visibility(request)
+        request_images = await self.request_image_repository.get_all(
+            request_id=request_id, offset=0, limit=5
+        )
+        validated_request = self._validate_request_visibility(request)
+
+        return RequestResponse(
+            **validated_request.model_dump(),
+            images=[
+                RequestImageResponse.model_validate(image) for image in request_images
+            ],
+        )
 
     async def set_request_expired(self) -> int:
         current_time = datetime.now(UTC)
@@ -151,7 +201,103 @@ class RequestServices:
 
     async def get_my_requests(
         self, current_user_id: int, limit: int, offset: int
-    ) -> Sequence[RequestsORM]:
-        return await self.repository.get_all(
+    ) -> Sequence[RequestResponse]:
+        get_requests = await self.repository.get_my_requests(
             creator_id=current_user_id, offset=offset, limit=limit
+        )
+
+        result = []
+        for request in get_requests:
+            result.append(
+                RequestResponse(
+                    **RequestResponsePublic.model_validate(request).model_dump(),
+                    images=[
+                        RequestImageResponse.model_validate(image)
+                        for image in request.images
+                    ],
+                )
+            )
+
+        return result
+
+    async def upload_images(
+        self, files: list[UploadFile], request_id: int, user_id: int
+    ) -> None:
+        uploaded_keys: list[str] = []
+        if len(files) > self.MAX_IMAGES:
+            raise ImageLimitExceededError(
+                f"Too many images uploaded. Maximum allowed is {self.MAX_IMAGES}"
+            )
+        for file in files:
+            data = await file.read(self.MAX_SIZE + 1)
+            validate_image(
+                data=data,
+                max_size=self.MAX_SIZE,
+                allowed_file_type=self.ALLOWED_FILE_TYPES,
+            )
+            await file.seek(0)
+        try:
+            request = await self.repository.get_request_for_update(
+                request_id=request_id
+            )
+            if not request:
+                raise NotFoundError("Request not found")
+
+            await self._check_request_ownership(request_id=request_id, user_id=user_id)
+            (
+                count_images,
+                max_position,
+            ) = await self.request_image_repository.get_request_images_stats(
+                request_id=request_id
+            )
+
+            if count_images + len(files) > self.MAX_IMAGES:
+                raise ImageLimitExceededError(
+                    f"Maximum {self.MAX_IMAGES} images allowed per request"
+                )
+
+            for index, file in enumerate(files, start=max_position + 1):
+                data = await file.read()
+                kind = filetype.guess(data)
+                key = generate_request_image_storage_key(request_id)
+
+                await self.s3storage.upload(key=key, data=data, content_type=kind.mime)
+                uploaded_keys.append(key)
+                await self.request_image_repository.add(
+                    RequestImageCreate(
+                        request_id=request_id, storage_key=key, position=index
+                    )
+                )
+            await self.session.commit()
+        except Exception:
+            await self.session.rollback()
+            for key in uploaded_keys:
+                try:
+                    await self.s3storage.delete(key=key)
+                except Exception:  # noqa: BLE001
+                    logger.exception(
+                        "Couldn't delete images: request_id={}, storage_key={}",
+                        request_id,
+                        key,
+                    )
+
+            logger.warning(
+                "Couldn't upload images: request_id={}, count_images={}",
+                request_id,
+                len(files),
+            )
+            raise
+
+    async def delete_image(self, request_id: int, user_id: int, image_id: int):
+        await self._check_request_ownership(request_id=request_id, user_id=user_id)
+
+        image = await self.request_image_repository.delete(id=image_id)
+        await self.s3storage.delete(key=image.storage_key)
+        await self.session.commit()
+
+        logger.warning(
+            "Delete request images: request_id={}, image_id={}, user_id={}",
+            request_id,
+            image_id,
+            user_id,
         )

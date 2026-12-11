@@ -1,39 +1,75 @@
-from datetime import datetime
 from typing import Annotated
 
+import jwt
 from fastapi.params import Depends, Query
+from fastapi.security import APIKeyCookie
+from jwt.exceptions import ExpiredSignatureError, InvalidTokenError
+from loguru import logger
 
+from src.config import setting
 from src.database import SessionDep
 from src.enums.user_role import UserRole
+from src.exceptions.user import AccessDeniedError, InvalidCredentialsError
+from src.models import UserORM
 from src.repositories.city import CityRepository
 from src.repositories.gem_type import GemTypeRepository
 from src.repositories.offer import OfferRepository
+from src.repositories.refresh_token import RefreshTokenRepository
 from src.repositories.request import RequestRepository
+from src.repositories.request_image import RequestImageRepository
+from src.repositories.user import UserRepository
 from src.schemas.pagination import PaginationParams
 from src.schemas.request import RequestFilter
-from src.schemas.user import UserResponse
+from src.services.admin import AdminService
+from src.services.auth import AuthService
 from src.services.city import CityService
 from src.services.gem_type import GemTypeService
 from src.services.offer import OfferService
 from src.services.request import RequestServices
+from src.services.user import UserService
+from src.storage.client import S3ClientDep
+from src.storage.s3 import S3Storage
 
-PaginationDep = Annotated[PaginationParams, Query()]
+cookie_scheme = APIKeyCookie(name="access_token", auto_error=False)
+get_refresh_token = APIKeyCookie(name="refresh_token", auto_error=False)
 
 
-async def get_current_user():
-    return UserResponse(
-        id=1,
-        city_id=1,
-        first_name="Тестовый",
-        last_name="Пользователь",
-        email="test@example.com",
-        phone="89618239112",
-        date_of_birth=datetime(2000, 12, 12),
-        organization="GemScout",
-        experience=2,
-        address="Тестовый адрес",
-        role=UserRole.USER,
-    )
+async def get_current_user(service: UserServiceDep, token: TokenDep = None) -> UserORM:
+    if not token:
+        raise InvalidCredentialsError("You are not authorized")
+    try:
+        payload = jwt.decode(token, setting.SECRET_KEY, algorithms=[setting.ALGORITHM])
+        user_id = payload.get("sub")
+        if not isinstance(user_id, str):
+            raise InvalidCredentialsError("Invalid token subject")
+        user_id = int(user_id)
+        if payload.get("type") != "access":
+            raise InvalidCredentialsError("Invalid token type")
+    except ExpiredSignatureError as exc:
+        raise InvalidCredentialsError("Access token has expired") from exc
+    except InvalidTokenError as exc:
+        raise InvalidCredentialsError("Invalid credentials") from exc
+    user = await service.get_user_by_id(user_id=user_id)
+
+    return user
+
+
+async def get_completed_user(current_user: CurrentUserDep):
+    if not current_user.is_profile_completed:
+        raise InvalidCredentialsError("Finish filling out your profile to gain access")
+
+    return current_user
+
+
+async def get_current_admin(current_user: CurrentUserDep) -> UserORM:
+    if current_user.role != UserRole.ADMIN:
+        logger.warning(
+            "Admin access denied: user_id={}, role={}",
+            current_user.id,
+            current_user.role,
+        )
+        raise AccessDeniedError("Y  ou do not have sufficient permissions")
+    return current_user
 
 
 async def get_city_service(session: SessionDep):
@@ -48,9 +84,15 @@ async def get_gem_type_service(session: SessionDep):
     return service
 
 
-async def get_request_service(session: SessionDep):
+async def get_request_service(s3storage: S3StorageDep, session: SessionDep):
     repository = RequestRepository(session)
-    service = RequestServices(repository=repository, session=session)
+    request_image_repository = RequestImageRepository(session)
+    service = RequestServices(
+        repository=repository,
+        request_image_repository=request_image_repository,
+        session=session,
+        s3storage=s3storage,
+    )
     return service
 
 
@@ -60,9 +102,46 @@ async def get_offer_service(session: SessionDep):
     return service
 
 
-CurrentUserDep = Annotated[UserResponse, Depends(get_current_user)]
+async def get_user_service(session: SessionDep, s3storage: S3StorageDep):
+    repository = UserRepository(session)
+    service = UserService(repository=repository, session=session, s3storage=s3storage)
+    return service
+
+
+async def get_auth_service(session: SessionDep):
+    repository = UserRepository(session)
+    token_repository = RefreshTokenRepository(session)
+    service = AuthService(
+        user_repository=repository,
+        refresh_token_repository=token_repository,
+        session=session,
+    )
+    return service
+
+
+async def get_admin_service(session: SessionDep):
+    repository = UserRepository(session)
+    service = AdminService(user_repository=repository, session=session)
+    return service
+
+
+async def get_s3_storage(client: S3ClientDep):
+    s3_storage = S3Storage(client=client, bucket_name=setting.S3_BUCKET_NAME)
+    return s3_storage
+
+
+PaginationDep = Annotated[PaginationParams, Query()]
+CurrentUserDep = Annotated[UserORM, Depends(get_current_user)]
+CompletedProfileDep = Annotated[UserORM, Depends(get_completed_user)]
+AdminDep = Annotated[UserORM, Depends(get_current_admin)]
 RequestFilterDep = Annotated[RequestFilter, Query()]
 CityServiceDep = Annotated[CityService, Depends(get_city_service)]
 GemTypeServiceDep = Annotated[GemTypeService, Depends(get_gem_type_service)]
 RequestServiceDep = Annotated[RequestServices, Depends(get_request_service)]
 OfferServiceDep = Annotated[OfferService, Depends(get_offer_service)]
+UserServiceDep = Annotated[UserService, Depends(get_user_service)]
+AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
+AdminServiceDep = Annotated[AdminService, Depends(get_admin_service)]
+TokenDep = Annotated[str | None, Depends(cookie_scheme)]
+RefreshTokenDep = Annotated[str | None, Depends(get_refresh_token)]
+S3StorageDep = Annotated[S3Storage, Depends(get_s3_storage)]
