@@ -1,4 +1,3 @@
-import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
@@ -15,11 +14,8 @@ from src.exceptions.base import (
     PermissionDeniedError,
 )
 from src.exceptions.request import (
-    EmptyImageError,
     ImageLimitExceededError,
     InvalidWeightRangeError,
-    LargeImageError,
-    UnsupportedImageTypeError,
 )
 from src.models import RequestsORM
 from src.schemas.request import (
@@ -32,6 +28,7 @@ from src.schemas.request import (
     RequestUpdate,
 )
 from src.schemas.request_image import RequestImageCreate, RequestImageResponse
+from src.utils.images import generate_request_image_storage_key, validate_image
 
 
 class RequestServices:
@@ -223,25 +220,6 @@ class RequestServices:
 
         return result
 
-    def validate_image(self, data: bytes):
-        if not data:
-            raise EmptyImageError("File is empty")
-        if self.MAX_SIZE < len(data):
-            logger.info(
-                "Image is too large: file_size={} MB",
-                (len(data) // (1024 * 1024)),
-            )
-            raise LargeImageError(
-                f"Image is too large. Maximum allowed size is {self.MAX_SIZE // (1024 * 1024)} MB."
-            )
-        kind = filetype.guess(data)
-        if kind is None or kind.mime not in self.ALLOWED_FILE_TYPES:
-            logger.info(
-                "Unsupported file type: file_type={}, ",
-                kind.mime if kind else "unknown",
-            )
-            raise UnsupportedImageTypeError("Unsupported file type")
-
     async def upload_images(
         self, files: list[UploadFile], request_id: int, user_id: int
     ) -> None:
@@ -252,7 +230,11 @@ class RequestServices:
             )
         for file in files:
             data = await file.read(self.MAX_SIZE + 1)
-            self.validate_image(data)
+            validate_image(
+                data=data,
+                max_size=self.MAX_SIZE,
+                allowed_file_type=self.ALLOWED_FILE_TYPES,
+            )
             await file.seek(0)
         try:
             request = await self.repository.get_request_for_update(
@@ -277,7 +259,7 @@ class RequestServices:
             for index, file in enumerate(files, start=max_position + 1):
                 data = await file.read()
                 kind = filetype.guess(data)
-                key = f"request/{request_id}/image/{uuid.uuid4()}"
+                key = generate_request_image_storage_key(request_id)
 
                 await self.s3storage.upload(key=key, data=data, content_type=kind.mime)
                 uploaded_keys.append(key)

@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, UploadFile, status
 
 from src.database import SessionDep
 from src.depends import CurrentUserDep, UserServiceDep
@@ -23,6 +23,18 @@ async def edit_my_profile(
 ):
     updated_user = await service.edit_profile(id=current_user.id, data=data)
     return updated_user
+
+
+@router.post("/me/passport-photo", status_code=status.HTTP_204_NO_CONTENT)
+async def upload_passport_photo(
+    file: UploadFile, current_user: CurrentUserDep, service: UserServiceDep
+):
+    await service.upload_passport_photo(photo=file, user_id=current_user.id)
+
+
+@router.delete("/me/passport-photo", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_passport_photo(current_user: CurrentUserDep, service: UserServiceDep):
+    await service.delete_passport_photo(user_id=current_user.id)
 
 
 @router.get("/{user_id}", response_model=UserResponsePrivate)

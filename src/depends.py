@@ -102,9 +102,9 @@ async def get_offer_service(session: SessionDep):
     return service
 
 
-async def get_user_service(session: SessionDep):
+async def get_user_service(session: SessionDep, s3storage: S3StorageDep):
     repository = UserRepository(session)
-    service = UserService(repository=repository, session=session)
+    service = UserService(repository=repository, session=session, s3storage=s3storage)
     return service
 
 

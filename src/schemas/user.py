@@ -87,3 +87,7 @@ class GoogleUserCreate(BaseModel):
     first_name: str
     last_name: str | None = Field(default=None)
     is_profile_completed: bool = Field(default=False)
+
+
+class UserPassportPhoto(BaseModel):
+    passport_photo_storage_key: str | None
