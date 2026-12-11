@@ -37,6 +37,11 @@ async def delete_passport_photo(current_user: CurrentUserDep, service: UserServi
     await service.delete_passport_photo(user_id=current_user.id)
 
 
+@router.get("/me/passport-photo")
+async def get_my_passport_photo(current_user: CurrentUserDep, service: UserServiceDep):
+    return await service.get_my_passport_photo(user=current_user)
+
+
 @router.get("/{user_id}", response_model=UserResponsePrivate)
 async def get_user_by_id(
     user_id: int, current_user: CurrentUserDep, session: SessionDep

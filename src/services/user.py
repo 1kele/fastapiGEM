@@ -113,3 +113,11 @@ class UserService:
         except Exception:
             logger.warning("Cannot delete passport photo: storage_key={}", storage_key)
             raise
+
+    async def get_my_passport_photo(self, user: UserORM):
+        if user.passport_photo_storage_key is None:
+            raise NotFoundError("Storage key not found")
+
+        return await self.s3storage.generate_presigned_url(
+            key=user.passport_photo_storage_key
+        )
