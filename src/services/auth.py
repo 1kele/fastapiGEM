@@ -1,20 +1,18 @@
 import asyncio
-import hashlib
 import re
 import secrets
 import urllib.parse
 from collections.abc import Mapping
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
-from uuid import uuid4
 
 import aiohttp
-import jwt
 from google.auth.transport import requests
 from google.oauth2 import id_token
 from loguru import logger
 from pwdlib import PasswordHash
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import setting
 from src.exceptions.auth import (
@@ -32,41 +30,30 @@ from src.exceptions.user import (
     WrongPasswordError,
 )
 from src.models import UserORM
+from src.repositories.refresh_token import RefreshTokenRepository
+from src.repositories.user import UserRepository
 from src.schemas.auth import UserLogin
 from src.schemas.refresh_token import RefreshTokenRequest, TokenResponse
 from src.schemas.user import GoogleUserCreate, UserRequest, UserRequestAdd
-from src.utils.profile import check_profile_complete
+from src.utils.profiles import check_profile_complete
+from src.utils.tokens import (
+    create_access_token,
+    create_hash_refresh_token,
+    create_refresh_token,
+)
 
 
 class AuthService:
-    def __init__(self, user_repository, refresh_token_repository, session):
+    def __init__(
+        self,
+        user_repository: UserRepository,
+        refresh_token_repository: RefreshTokenRepository,
+        session: AsyncSession,
+    ):
         self.repository = user_repository
         self.refresh_token_repository = refresh_token_repository
         self.session = session
         self.password_hash = PasswordHash.recommended()
-
-    @staticmethod
-    def create_access_token(user: UserORM) -> str:
-        payload = {
-            "sub": str(user.id),
-            "role": str(user.role.value),
-            "type": "access",
-            "exp": datetime.now(UTC)
-            + timedelta(minutes=setting.ACCESS_TOKEN_EXPIRE_MINUTES),
-            "iat": datetime.now(UTC),
-            "jti": str(uuid4()),
-        }
-
-        token = jwt.encode(payload, setting.SECRET_KEY, algorithm=setting.ALGORITHM)
-        return token
-
-    @staticmethod
-    def _create_refresh_token() -> str:
-        return secrets.token_urlsafe(32)
-
-    @staticmethod
-    def _create_hash_refresh_token(token: str) -> str:
-        return hashlib.sha256(token.encode()).hexdigest()
 
     def _get_password_hash(self, password) -> str:
         return self.password_hash.hash(password)
@@ -75,9 +62,9 @@ class AuthService:
         return self.password_hash.verify(plain_password, hashed_password)
 
     async def _issue_tokens(self, user: UserORM) -> TokenResponse:
-        access_token = self.create_access_token(user)
-        refresh_token = self._create_refresh_token()
-        hash_refresh_token = self._create_hash_refresh_token(refresh_token)
+        access_token = create_access_token(user)
+        refresh_token = create_refresh_token()
+        hash_refresh_token = create_hash_refresh_token(refresh_token)
 
         await self.refresh_token_repository.add(
             RefreshTokenRequest(user_id=user.id, token_hash=hash_refresh_token)
@@ -86,7 +73,9 @@ class AuthService:
         return TokenResponse(access_token=access_token, refresh_token=refresh_token)
 
     async def register(self, data: UserRequest) -> UserORM:
-        hashed_password = self._get_password_hash(data.password)
+        hashed_password = await asyncio.to_thread(
+            self._get_password_hash, data.password
+        )
 
         try:
             new_user = await self.repository.add(
@@ -118,7 +107,12 @@ class AuthService:
             logger.info("User with this email doesn't exist")
             raise UserNotExistsError("User with this email doesn't exist")
 
-        if not self._verify_password(data.password, user.hash_password):
+        if user.hash_password is None:
+            raise InvalidCredentialsError("Invalid credentials")
+
+        if not await asyncio.to_thread(
+            self._verify_password, data.password, user.hash_password
+        ):
             logger.debug("Wrong password for account: email={}", data.email)
             raise WrongPasswordError("Wrong password")
 
@@ -134,7 +128,7 @@ class AuthService:
         if not refresh_token:
             raise InvalidRefreshTokenError("Refresh token is missing")
 
-        hash_refresh_token = self._create_hash_refresh_token(refresh_token)
+        hash_refresh_token = create_hash_refresh_token(refresh_token)
         token_info = await self.refresh_token_repository.get_token(
             token_hash=hash_refresh_token
         )
@@ -161,10 +155,12 @@ class AuthService:
         return tokens
 
     async def logout(self, refresh_token: str):
-        hash_refresh_token = self._create_hash_refresh_token(refresh_token)
+        hash_refresh_token = create_hash_refresh_token(refresh_token)
         token_info = await self.refresh_token_repository.get_token(
             token_hash=hash_refresh_token
         )
+        if token_info is None:
+            return
 
         token_info.revoked_at = datetime.now(UTC)
         await self.session.commit()
@@ -179,7 +175,7 @@ class AuthService:
         random_state = secrets.token_urlsafe(16)
         query_params = {
             "client_id": setting.OAUTH_GOOGLE_CLIENT_ID,
-            "redirect_uri": "http://localhost:8000/auth/google/callback",
+            "redirect_uri": setting.GOOGLE_REDIRECT_URI,
             "response_type": "code",
             "scope": "openid profile email",
             "state": random_state,

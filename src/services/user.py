@@ -6,12 +6,15 @@ from botocore.exceptions import (
 )
 from fastapi import UploadFile
 from loguru import logger
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.exceptions.base import NotFoundError
 from src.models import UserORM
+from src.repositories.user import UserRepository
 from src.schemas.user import UserUpdate
+from src.storage.s3 import S3Storage
 from src.utils.images import generate_passport_photo_storage_key, validate_image
-from src.utils.profile import check_profile_complete
+from src.utils.profiles import check_profile_complete
 
 
 class UserService:
@@ -26,7 +29,9 @@ class UserService:
         "address",
     )
 
-    def __init__(self, repository, s3storage, session):
+    def __init__(
+        self, repository: UserRepository, s3storage: S3Storage, session: AsyncSession
+    ):
         self.repository = repository
         self.session = session
         self.s3storage = s3storage

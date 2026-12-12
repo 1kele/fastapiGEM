@@ -1,13 +1,15 @@
 from collections.abc import Sequence
 
 from loguru import logger
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models import CityORM
+from src.repositories.city import CityRepository
 from src.schemas.city import CityRequest, CityUpdate
 
 
 class CityService:
-    def __init__(self, repository, session):
+    def __init__(self, repository: CityRepository, session: AsyncSession):
         self.repository = repository
         self.session = session
 

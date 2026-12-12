@@ -45,13 +45,13 @@ async def logout(
     if refresh_token:
         await service.logout(refresh_token=refresh_token)
     response.delete_cookie("access_token")
-    response.delete_cookie("refresh_token")
-    return {"massage": "Successfully logged out"}
+    response.delete_cookie("refresh_token", path="/auth")
 
 
-@router.get("/google/url")
-def get_google_oauth_redirect_url(service: AuthServiceDep, response: Response):
+@router.get("/google/url", status_code=status.HTTP_200_OK)
+def get_google_oauth_redirect_url(service: AuthServiceDep):
     url, state = service.generate_google_oauth_redirect_url()
+    response = RedirectResponse(url=url, status_code=302)
     response.set_cookie(
         key="__Host-oauth_state",
         value=state,
@@ -61,10 +61,10 @@ def get_google_oauth_redirect_url(service: AuthServiceDep, response: Response):
         max_age=300,
         path="/",
     )
-    return RedirectResponse(url=url, status_code=302)
+    return response
 
 
-@router.get("/google/callback")
+@router.get("/google/callback", status_code=status.HTTP_200_OK)
 async def handle_code(
     code: str, state: str, request: Request, response: Response, service: AuthServiceDep
 ):

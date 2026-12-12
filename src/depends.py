@@ -26,6 +26,7 @@ from src.services.city import CityService
 from src.services.gem_type import GemTypeService
 from src.services.offer import OfferService
 from src.services.request import RequestServices
+from src.services.request_image import RequestImageServices
 from src.services.user import UserService
 from src.storage.client import S3ClientDep
 from src.storage.s3 import S3Storage
@@ -84,14 +85,26 @@ async def get_gem_type_service(session: SessionDep):
     return service
 
 
-async def get_request_service(s3storage: S3StorageDep, session: SessionDep):
+async def get_request_service(session: SessionDep):
     repository = RequestRepository(session)
     request_image_repository = RequestImageRepository(session)
     service = RequestServices(
         repository=repository,
         request_image_repository=request_image_repository,
         session=session,
+    )
+    return service
+
+
+async def get_request_image_service(client: S3ClientDep, session: SessionDep):
+    repository = RequestImageRepository(session)
+    request_repository = RequestRepository(session)
+    s3storage = S3Storage(client=client, bucket_name=setting.S3_BUCKET_NAME)
+    service = RequestImageServices(
+        repository=repository,
         s3storage=s3storage,
+        request_repository=request_repository,
+        session=session,
     )
     return service
 
@@ -138,6 +151,9 @@ RequestFilterDep = Annotated[RequestFilter, Query()]
 CityServiceDep = Annotated[CityService, Depends(get_city_service)]
 GemTypeServiceDep = Annotated[GemTypeService, Depends(get_gem_type_service)]
 RequestServiceDep = Annotated[RequestServices, Depends(get_request_service)]
+RequestImageServiceDep = Annotated[
+    RequestImageServices, Depends(get_request_image_service)
+]
 OfferServiceDep = Annotated[OfferService, Depends(get_offer_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]

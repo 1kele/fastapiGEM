@@ -48,7 +48,7 @@ class BaseRepository[ModelT: Base]:
 
     async def get_all(
         self, offset: int, limit: int, **filters: Any
-    ) -> Sequence[ModelT] | None:
+    ) -> Sequence[ModelT]:
         stmt = select(self.model).filter_by(**filters)
 
         if offset:

@@ -1,8 +1,6 @@
 from fastapi import APIRouter, UploadFile, status
 
-from src.database import SessionDep
 from src.depends import CurrentUserDep, UserServiceDep
-from src.repositories.user import UserRepository
 from src.schemas.user import (
     UserResponsePrivate,
     UserResponsePublish,
@@ -44,6 +42,6 @@ async def get_my_passport_photo(current_user: CurrentUserDep, service: UserServi
 
 @router.get("/{user_id}", response_model=UserResponsePrivate)
 async def get_user_by_id(
-    user_id: int, current_user: CurrentUserDep, session: SessionDep
+    user_id: int, current_user: CurrentUserDep, service: UserServiceDep
 ):
-    return await UserRepository(session).get_or_raise(id=user_id)
+    return await service.get_user_by_id(user_id=user_id)

@@ -88,12 +88,13 @@ class RequestRepository(BaseRepository[RequestsORM]):
         )
         return await self.session.execute(stmt)
 
-    async def get_request_for_update(self, request_id: int) -> RequestsORM | None:
+    async def get_request_for_update(self, request_id: int) -> RequestsORM:
         stmt = select(RequestsORM).where(RequestsORM.id == request_id).with_for_update()
-        instance = await self.session.execute(stmt)
+        result = await self.session.execute(stmt)
+        instance = result.scalar_one_or_none()
         if not instance:
             raise NotFoundError("Object not found")
-        return instance.scalar_one_or_none()
+        return instance
 
     async def get_my_requests(self, creator_id: int, offset: int, limit: int):
         stmt = (

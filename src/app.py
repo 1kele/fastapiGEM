@@ -1,5 +1,10 @@
+from contextlib import AsyncExitStack, asynccontextmanager
+
+from aiobotocore.config import AioConfig
+from aiobotocore.session import get_session
 from fastapi import FastAPI
 
+from src.config import setting
 from src.exception_handlers import app_error_handler
 from src.exceptions.base import AppError
 from src.logging_setup import setup_logging
@@ -15,7 +20,29 @@ from src.routers.user import router as user_router
 
 setup_logging()
 
-app = FastAPI()
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    session = get_session()
+    config = AioConfig(retries={"mode": "standard", "total_max_attempts": 3})
+    async with AsyncExitStack() as stack:
+        client = await stack.enter_async_context(
+            session.create_client(
+                "s3",
+                aws_access_key_id=setting.S3_ACCESS_KEY,
+                aws_secret_access_key=setting.S3_SECRET_KEY,
+                endpoint_url=setting.S3_ENDPOINT_URL,
+                region_name=setting.S3_REGION,
+                config=config,
+            )
+        )
+
+        app.state.s3_client = client
+
+        yield
+
+
+app = FastAPI(lifespan=lifespan)
 
 app.add_exception_handler(AppError, app_error_handler)
 app.add_middleware(LoggingMiddleware)

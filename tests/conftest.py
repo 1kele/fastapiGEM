@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 from unittest.mock import Mock, AsyncMock
 
 import pytest
+from asgi_lifespan import LifespanManager
 from httpx import AsyncClient, ASGITransport
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
@@ -47,8 +48,12 @@ async def client(session: AsyncSession):
         yield session
     app.dependency_overrides[get_session] = override_get_session
 
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="https://test") as ac:
-        yield ac
+    try:
+        async with LifespanManager(app), AsyncClient(transport=ASGITransport(app=app), base_url="https://test") as client:
+            yield client
+    finally:
+        app.dependency_overrides.pop(get_session, None)
+
 
 @pytest.fixture
 async def user1(session: AsyncSession, city, client):

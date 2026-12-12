@@ -1,8 +1,10 @@
 from botocore.exceptions import ClientError
+from types_aiobotocore_s3 import S3Client
+from types_aiobotocore_s3.type_defs import ObjectIdentifierTypeDef
 
 
 class S3Storage:
-    def __init__(self, client, bucket_name: str):
+    def __init__(self, client: S3Client, bucket_name: str):
         self.client = client
         self.bucket_name = bucket_name
 
@@ -44,7 +46,8 @@ class S3Storage:
 
     async def delete_bulk(self, keys: list[str]):
         if keys:
+            objects: list[ObjectIdentifierTypeDef] = [{"Key": key} for key in keys]
             await self.client.delete_objects(
                 Bucket=self.bucket_name,
-                Delete={"Objects": [{"Key": key} for key in keys], "Quiet": True},
+                Delete={"Objects": objects, "Quiet": True},
             )
