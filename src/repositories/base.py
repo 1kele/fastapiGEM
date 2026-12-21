@@ -48,7 +48,7 @@ class BaseRepository[ModelT: Base]:
 
     async def get_all(
         self, offset: int, limit: int, **filters: Any
-    ) -> Sequence[ModelT] | None:
+    ) -> Sequence[ModelT]:
         stmt = select(self.model).filter_by(**filters)
 
         if offset:
@@ -71,6 +71,7 @@ class BaseRepository[ModelT: Base]:
             .filter_by(id=id)
             .values(**data.model_dump(exclude_unset=True))
             .returning(self.model)
+            .execution_options(populate_existing=True)
         )
 
         result = await self.session.execute(stmt)
@@ -82,10 +83,14 @@ class BaseRepository[ModelT: Base]:
 
         return instance
 
-    async def delete(self, id: int) -> None:
+    async def delete(self, id: int) -> ModelT:
         stmt = delete(self.model).filter_by(id=id).returning(self.model)
 
         result = await self.session.execute(stmt)
 
-        if not result.scalar_one_or_none():
+        instance = result.scalar_one_or_none()
+
+        if not instance:
             raise NotFoundError("Object not found")
+
+        return instance

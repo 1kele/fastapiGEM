@@ -9,6 +9,7 @@ from src.enums.quantity_type import QuantityType
 from src.enums.request_status import RequestStatus
 from src.enums.stone_size import StoneSize
 from src.enums.treatment_type import TreatmentType
+from src.schemas.request_image import RequestImageResponse
 
 
 class RequestCreate(BaseModel):
@@ -44,7 +45,7 @@ class RequestCreateInternal(RequestCreate):
     creator_id: int
 
 
-class RequestResponse(RequestCreateInternal):
+class RequestResponsePublic(RequestCreateInternal):
     id: int
     status: RequestStatus
     model_config = ConfigDict(from_attributes=True)
@@ -53,6 +54,14 @@ class RequestResponse(RequestCreateInternal):
 class RequestResponseHidden(RequestCreate):
     id: int
     status: RequestStatus
+    model_config = ConfigDict(from_attributes=True)
+
+
+class RequestResponse(RequestCreate):
+    id: int
+    status: RequestStatus
+    creator_id: int | None = None
+    images: list[RequestImageResponse]
     model_config = ConfigDict(from_attributes=True)
 
 

@@ -1,9 +1,13 @@
 from datetime import date
+from typing import TYPE_CHECKING
 
 from sqlalchemy import CheckConstraint, Date, ForeignKey, UniqueConstraint, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.database import Base
+
+if TYPE_CHECKING:
+    from src.models.request import RequestsORM
 
 
 class RequestImageORM(Base):
@@ -23,3 +27,4 @@ class RequestImageORM(Base):
     created_at: Mapped[date] = mapped_column(
         Date, nullable=False, default=func.current_date()
     )
+    request: Mapped[RequestsORM] = relationship(back_populates="images", lazy="raise")

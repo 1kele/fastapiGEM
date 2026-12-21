@@ -1,47 +1,53 @@
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
+from faststream.kafka import KafkaBroker
 from loguru import logger
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.enums.request_sort import RequestSortField
 from src.enums.request_status import RequestStatus
 from src.enums.sort import Sort
-from src.exceptions.base import InvalidStatusTransitionError, PermissionDeniedError
-from src.exceptions.request import InvalidWeightRangeError
+from src.exceptions.base import InvalidStatusTransitionError
+from src.exceptions.request import (
+    InvalidReferenceError,
+    InvalidWeightRangeError,
+)
+from src.messaging.schemas import RequestCreatedEvent
+from src.messaging.topics import KafkaTopic
 from src.models import RequestsORM
+from src.repositories.request import RequestRepository
+from src.repositories.request_image import RequestImageRepository
 from src.schemas.request import (
     ChangeRequestStatus,
     RequestCreateInternal,
     RequestFilter,
     RequestResponse,
     RequestResponseHidden,
+    RequestResponsePublic,
     RequestUpdate,
 )
+from src.schemas.request_image import RequestImageResponse
+from src.storage.s3 import S3Storage
+from src.utils.request import check_request_ownership
 
 
 class RequestServices:
-    def __init__(self, repository, session):
+    def __init__(
+        self,
+        repository: RequestRepository,
+        request_image_repository: RequestImageRepository,
+        session: AsyncSession,
+    ):
         self.repository = repository
+        self.request_image_repository = request_image_repository
         self.session = session
 
-    async def _check_request_ownership(
-        self, request_id: int, user_id: int
-    ) -> RequestsORM:
-        request = await self.repository.get_or_raise(id=request_id)
-
-        if request.creator_id != user_id:
-            logger.warning(
-                "Request access denied: request_id={}, actor_id={}, request_owner_id={}",
-                request_id,
-                user_id,
-                request.creator_id,
-            )
-            raise PermissionDeniedError("You cannot edit another request")
-
-        return request
-
     async def cancel_request(self, request_id: int, user_id: int) -> None:
-        request = await self._check_request_ownership(request_id, user_id)
+        request = await self.repository.get_request_for_update(request_id=request_id)
+
+        check_request_ownership(request=request, user_id=user_id)
 
         if request.status != RequestStatus.CREATED:
             logger.info(
@@ -65,9 +71,10 @@ class RequestServices:
     async def update_request(
         self, request_id: int, data: RequestUpdate, user_id: int
     ) -> RequestsORM:
-        request = await self._check_request_ownership(
-            request_id=request_id, user_id=user_id
-        )
+        request = await self.repository.get_request_for_update(request_id=request_id)
+
+        check_request_ownership(request=request, user_id=user_id)
+
         new_min = data.weight_min if data.weight_min is not None else request.weight_min
         new_max = data.weight_max if data.weight_max is not None else request.weight_max
 
@@ -85,22 +92,35 @@ class RequestServices:
 
         return result
 
-    async def delete_request(self, request_id: int, user_id: int) -> None:
-        await self._check_request_ownership(request_id=request_id, user_id=user_id)
+    async def delete_request(
+        self, request_id: int, user_id: int, s3storage: S3Storage
+    ) -> None:
+        request = await self.repository.get_request_for_update(request_id=request_id)
+
+        check_request_ownership(request=request, user_id=user_id)
+        images = await self.request_image_repository.get_all(
+            request_id=request_id, offset=0, limit=5
+        )
+        keys = [image.storage_key for image in images]
+        await s3storage.delete_bulk(keys=keys)
+
         await self.repository.delete(id=request_id)
         await self.session.commit()
         logger.info(
-            "Request deleted: request_id={}, by user_id={}", request_id, user_id
+            "Request deleted: request_id={}, by user_id={}, count_images={}",
+            request_id,
+            user_id,
+            len(images),
         )
 
     @staticmethod
     def _validate_request_visibility(
         request: RequestsORM,
-    ) -> RequestResponseHidden | RequestResponse:
+    ) -> RequestResponseHidden | RequestResponsePublic:
         return (
             RequestResponseHidden.model_validate(request)
             if request.is_profile_hidden
-            else RequestResponse.model_validate(request)
+            else RequestResponsePublic.model_validate(request)
         )
 
     async def get_requests_filter_by(
@@ -110,7 +130,7 @@ class RequestServices:
         sort: Sort | None,
         offset: int,
         limit: int,
-    ) -> list[RequestResponse | RequestResponseHidden]:
+    ) -> list[RequestResponse]:
         get_requests = await self.repository.get_filter_by(
             filters=filters,
             sort_by=sort_by,
@@ -118,19 +138,35 @@ class RequestServices:
             offset=offset,
             limit=limit,
         )
+        result = []
 
-        result = [
-            RequestServices._validate_request_visibility(request)
-            for request in get_requests
-        ]
+        for request in get_requests:
+            validated_request = self._validate_request_visibility(request)
+            result.append(
+                RequestResponse(
+                    **validated_request.model_dump(),
+                    images=[
+                        RequestImageResponse.model_validate(image)
+                        for image in request.images
+                    ],
+                )
+            )
 
         return result
 
-    async def get_requests_by_id(
-        self, request_id: int
-    ) -> RequestResponse | RequestResponseHidden:
+    async def get_requests_by_id(self, request_id: int) -> RequestResponse:
         request = await self.repository.get_or_raise(id=request_id)
-        return self._validate_request_visibility(request)
+        request_images = await self.request_image_repository.get_all(
+            request_id=request_id, offset=0, limit=5
+        )
+        validated_request = self._validate_request_visibility(request)
+
+        return RequestResponse(
+            **validated_request.model_dump(),
+            images=[
+                RequestImageResponse.model_validate(image) for image in request_images
+            ],
+        )
 
     async def set_request_expired(self) -> int:
         current_time = datetime.now(UTC)
@@ -139,9 +175,26 @@ class RequestServices:
 
         return result.rowcount
 
-    async def create_request(self, data: RequestCreateInternal) -> RequestsORM:
-        new_request = await self.repository.add(data)
-        await self.session.commit()
+    async def create_request(
+        self, data: RequestCreateInternal, creator_email: str, broker: KafkaBroker
+    ) -> RequestsORM:
+        try:
+            new_request = await self.repository.add(data)
+            print("Producer broker:", id(broker))
+            event = RequestCreatedEvent(email=creator_email, request_id=new_request.id)
+            await broker.publish(
+                message=event.model_dump(mode="json"),
+                topic=KafkaTopic.REQUEST_CREATED.value,
+            )
+            await self.session.commit()
+        except IntegrityError as exc:
+            await self.session.rollback()
+
+            if getattr(exc.orig, "sqlstate", None) == "23503":
+                raise InvalidReferenceError("Invalid input data") from exc
+
+            raise
+
         logger.info(
             "Request created: request_id={}, creator_id={}",
             new_request.id,
@@ -151,7 +204,21 @@ class RequestServices:
 
     async def get_my_requests(
         self, current_user_id: int, limit: int, offset: int
-    ) -> Sequence[RequestsORM]:
-        return await self.repository.get_all(
+    ) -> Sequence[RequestResponse]:
+        get_requests = await self.repository.get_my_requests(
             creator_id=current_user_id, offset=offset, limit=limit
         )
+
+        result = []
+        for request in get_requests:
+            result.append(
+                RequestResponse(
+                    **RequestResponsePublic.model_validate(request).model_dump(),
+                    images=[
+                        RequestImageResponse.model_validate(image)
+                        for image in request.images
+                    ],
+                )
+            )
+
+        return result

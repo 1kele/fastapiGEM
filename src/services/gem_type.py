@@ -1,11 +1,13 @@
 from loguru import logger
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models import GemTypeORM
+from src.repositories.gem_type import GemTypeRepository
 from src.schemas.gem_type import GemTypeRequest, GemTypeUpdate
 
 
 class GemTypeService:
-    def __init__(self, repository, session):
+    def __init__(self, repository: GemTypeRepository, session: AsyncSession):
         self.repository = repository
         self.session = session
 

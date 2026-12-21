@@ -2,18 +2,20 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from loguru import logger
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.enums.offer_status import OfferStatus
 from src.enums.request_status import RequestStatus
 from src.exceptions.base import InvalidStatusTransitionError, PermissionDeniedError
 from src.exceptions.request import RequestExpiredError
 from src.models import OfferORM
+from src.repositories.offer import OfferRepository
 from src.repositories.request import RequestRepository
 from src.schemas.offer import OfferCreateInternal, OfferStatusChange, OfferUpdate
 
 
 class OfferService:
-    def __init__(self, repository, session):
+    def __init__(self, repository: OfferRepository, session: AsyncSession):
         self.repository = repository
         self.session = session
 
