@@ -24,7 +24,3 @@ class UniqueViolationError(ConflictError):
 
 class InvalidStatusTransitionError(ConflictError):
     pass
-
-
-class AuthenticationError(AppError):
-    pass

@@ -2,12 +2,7 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 from loguru import logger
 
-from src.exceptions.base import (
-    AuthenticationError,
-    ConflictError,
-    NotFoundError,
-    PermissionDeniedError,
-)
+from src.exceptions.base import ConflictError, NotFoundError, PermissionDeniedError
 from src.exceptions.request import BusinessValidationError
 
 ERROR_STATUS_MAP = {
@@ -15,7 +10,6 @@ ERROR_STATUS_MAP = {
     PermissionDeniedError: 403,
     ConflictError: 409,
     BusinessValidationError: 422,
-    AuthenticationError: 401,
 }
 
 

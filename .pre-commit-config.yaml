@@ -1,14 +1,8 @@
 repos:
   - repo: local
     hooks:
-      - id: make-fix
-        name: Format and fix code
-        entry: make fix
-        language: system
-        pass_filenames: false
-
-      - id: make-check
-        name: Check code quality
-        entry: make check
-        language: system
-        pass_filenames: false
+        - id: make-check
+          name: make check
+          entry: make check
+          language: system
+          pass_filenames: false

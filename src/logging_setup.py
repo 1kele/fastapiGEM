@@ -6,7 +6,7 @@ from loguru import logger
 
 def setup_logging():
     env = os.getenv("APP_ENV", "dev")  # dev или prod
-    level = os.getenv("LOG_LEVEL", "DEBUG")
+    level = os.getenv("LOG_LEVEL", "INFO")
 
     logger.remove()  # убираем дефолтный sink
 

@@ -1,6 +1,5 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     CheckConstraint,
@@ -11,7 +10,7 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy import Enum as SQLEnum
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column
 
 from src.database import Base
 from src.enums.clarity_type import ClarityType
@@ -19,9 +18,6 @@ from src.enums.quantity_type import QuantityType
 from src.enums.request_status import RequestStatus
 from src.enums.stone_size import StoneSize
 from src.enums.treatment_type import TreatmentType
-
-if TYPE_CHECKING:
-    from src.models.request_image import RequestImageORM
 
 
 class RequestsORM(Base):
@@ -106,7 +102,4 @@ class RequestsORM(Base):
         ),
         default=RequestStatus.CREATED,
         nullable=False,
-    )
-    images: Mapped[list[RequestImageORM]] = relationship(
-        back_populates="request", lazy="raise", order_by="RequestImageORM.position"
     )

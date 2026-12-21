@@ -8,24 +8,13 @@ authors = [
 ]
 requires-python = ">=3.14"
 dependencies = [
-    "aiobotocore>=3.10.0",
-    "aiohttp>=3.14.5",
     "alembic>=1.20.1",
     "asyncpg>=0.32.0",
     "celery>=5.7.0",
     "fastapi>=0.162.5",
-    "faststream[cli,kafka]>=0.7.9",
-    "filetype>=1.2.0",
-    "google-auth>=2.63.3",
     "loguru>=0.8.0",
-    "pwdlib[argon2]>=0.4.2",
     "pydantic-settings>=2.16.2",
-    "pydantic[email]>=2.14.3",
-    "pyjwt>=2.15.1",
-    "python-multipart>=0.0.34",
-    "requests>=2.34.2",
     "sqlalchemy[asyncio]>=2.1.8",
-    "types-aiobotocore[s3]>=3.10.0",
     "uvicorn>=0.54.0",
 ]
 
@@ -39,7 +28,6 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "aiosqlite>=0.22.1",
-    "asgi-lifespan>=2.1.0",
     "bandit>=1.9.4",
     "httpx>=0.28.1",
     "mypy>=2.4.1",
@@ -51,9 +39,6 @@ dev = [
     "types-python-dateutil>=2.9.0.20261122",
     "typing-extensions>=4.16.0",
 ]
-[[tool.mypy.overrides]]
-module = ["filetype", "filetype.*"]
-ignore_missing_imports = true
 [tool.pytest.ini_options]
 pythonpath = ["."]
 asyncio_mode = "auto"

@@ -1,24 +1,18 @@
-from typing import Annotated
-
-from fastapi import APIRouter, File, UploadFile, status
+from fastapi import APIRouter, status
 
 from src.depends import (
-    CompletedProfileDep,
     CurrentUserDep,
     PaginationDep,
     RequestFilterDep,
-    RequestImageServiceDep,
     RequestServiceDep,
-    S3StorageDep,
 )
 from src.enums.request_sort import RequestSortField
 from src.enums.sort import Sort
-from src.messaging.app import KafkaBrokerClientDep
 from src.schemas.request import (
     RequestCreate,
     RequestCreateInternal,
     RequestResponse,
-    RequestResponsePublic,
+    RequestResponseHidden,
     RequestUpdate,
 )
 
@@ -26,50 +20,17 @@ router = APIRouter(tags=["Request"], prefix="/requests")
 
 
 # Авторизация
-@router.post("/", response_model=RequestResponsePublic)
+@router.post("/", response_model=RequestResponse)
 async def create_request(
-    data: RequestCreate,
-    current_user: CompletedProfileDep,
-    broker: KafkaBrokerClientDep,
-    service: RequestServiceDep,
+    data: RequestCreate, current_user: CurrentUserDep, service: RequestServiceDep
 ):
     return await service.create_request(
         data=RequestCreateInternal(**data.model_dump(), creator_id=current_user.id),
-        broker=broker,
-        creator_email=current_user.email,
     )
 
 
-@router.post("/{request_id}/images")
-async def upload_images(
-    request_id: int,
-    images: Annotated[list[UploadFile], File()],
-    current_user: CompletedProfileDep,
-    service: RequestImageServiceDep,
-):
-    await service.upload_images(
-        files=images, request_id=request_id, user_id=current_user.id
-    )
-    return {"message": "Successfully added images"}
-
-
-@router.delete(
-    "/{request_id}/images/{image_id}", status_code=status.HTTP_204_NO_CONTENT
-)
-async def delete_image(
-    request_id: int,
-    image_id: int,
-    current_user: CompletedProfileDep,
-    service: RequestImageServiceDep,
-):
-    await service.delete_image(
-        request_id=request_id, user_id=current_user.id, image_id=image_id
-    )
-
-
-@router.get("/", response_model=list[RequestResponse])
+@router.get("/", response_model=list[RequestResponse | RequestResponseHidden])
 async def get_requests(
-    current_user: CurrentUserDep,
     service: RequestServiceDep,
     pagination: PaginationDep,
     filters: RequestFilterDep,
@@ -97,19 +58,17 @@ async def get_my_requests(
     )
 
 
-@router.get("/{request_id}", response_model=RequestResponse)
-async def get_requests_by_id(
-    request_id: int, service: RequestServiceDep, current_user: CurrentUserDep
-):
+@router.get("/{request_id}", response_model=RequestResponse | RequestResponseHidden)
+async def get_requests_by_id(request_id: int, service: RequestServiceDep):
     return await service.get_requests_by_id(request_id=request_id)
 
 
 # Авторизация(проверка владельца)
-@router.patch("/{request_id}", response_model=RequestResponsePublic)
+@router.patch("/{request_id}", response_model=RequestResponse)
 async def update_request(
     request_id: int,
     data: RequestUpdate,
-    current_user: CompletedProfileDep,
+    current_user: CurrentUserDep,
     service: RequestServiceDep,
 ):
     return await service.update_request(
@@ -120,7 +79,7 @@ async def update_request(
 # Авторизация
 @router.patch("/{request_id}/cancel", status_code=status.HTTP_200_OK)
 async def cancelled_request(
-    request_id: int, current_user: CompletedProfileDep, service: RequestServiceDep
+    request_id: int, current_user: CurrentUserDep, service: RequestServiceDep
 ):
     await service.cancel_request(request_id=request_id, user_id=current_user.id)
 
@@ -128,11 +87,6 @@ async def cancelled_request(
 # Авторизация(проверка владельца)
 @router.delete("/{request_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_request(
-    request_id: int,
-    current_user: CompletedProfileDep,
-    service: RequestServiceDep,
-    s3_service: S3StorageDep,
+    request_id: int, current_user: CurrentUserDep, service: RequestServiceDep
 ):
-    await service.delete_request(
-        request_id=request_id, user_id=current_user.id, s3storage=s3_service
-    )
+    await service.delete_request(request_id=request_id, user_id=current_user.id)

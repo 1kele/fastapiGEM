@@ -1,4 +1,4 @@
-async def test_create_gem_type(client, user1):
+async def test_create_gem_type(client):
     response = await client.post(
         "/gem-types/",
         json={"name": "Heart", "storage_key": "undefined"}
@@ -29,7 +29,7 @@ async def test_get_gem_types(client, gem_type):
     assert response.status_code == 200
     assert len(response.json()) == 2
 
-async def test_create_many_types(client, user1):
+async def test_create_many_types(client):
     response = await client.post(
         "/gem-types/bulk",
         json=[{"name": "Trillion", "storage_key": "undefined"}, {"name": "Marquise", "storage_key": "undefined"}]
@@ -37,7 +37,7 @@ async def test_create_many_types(client, user1):
 
     assert response.status_code == 201
 
-async def test_update_gem_type(client, gem_type, user1):
+async def test_update_gem_type(client, gem_type):
     response = await client.patch(
         f"/gem-types/{gem_type.id}",
         json={"name": "Cabochon"}
@@ -47,7 +47,7 @@ async def test_update_gem_type(client, gem_type, user1):
     assert response.json()["name"] != gem_type.name
     assert response.json()["name"] == "Cabochon"
 
-async def test_delete_gem_type(client, gem_type, user1):
+async def test_delete_gem_type(client, gem_type):
     response = await client.delete(
         f"/gem-types/{gem_type.id}"
     )
