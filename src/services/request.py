@@ -1,6 +1,7 @@
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
+from faststream.kafka import KafkaBroker
 from loguru import logger
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +14,8 @@ from src.exceptions.request import (
     InvalidReferenceError,
     InvalidWeightRangeError,
 )
+from src.messaging.schemas import RequestCreatedEvent
+from src.messaging.topics import KafkaTopic
 from src.models import RequestsORM
 from src.repositories.request import RequestRepository
 from src.repositories.request_image import RequestImageRepository
@@ -172,9 +175,17 @@ class RequestServices:
 
         return result.rowcount
 
-    async def create_request(self, data: RequestCreateInternal) -> RequestsORM:
+    async def create_request(
+        self, data: RequestCreateInternal, creator_email: str, broker: KafkaBroker
+    ) -> RequestsORM:
         try:
             new_request = await self.repository.add(data)
+            print("Producer broker:", id(broker))
+            event = RequestCreatedEvent(email=creator_email, request_id=new_request.id)
+            await broker.publish(
+                message=event.model_dump(mode="json"),
+                topic=KafkaTopic.REQUEST_CREATED.value,
+            )
             await self.session.commit()
         except IntegrityError as exc:
             await self.session.rollback()

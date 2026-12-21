@@ -31,7 +31,7 @@ class UserRequestAdd(BaseModel):
     address: str
 
 
-class UserResponsePublish(BaseModel):
+class UserResponseCompletedPublish(BaseModel):
     id: int
     email: str
     city_id: int
@@ -44,6 +44,23 @@ class UserResponsePublish(BaseModel):
     address: str
     role: UserRole
     is_profile_completed: bool
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class UserResponsePublish(BaseModel):
+    id: int
+    email: str
+    city_id: int | None
+    first_name: str | None
+    last_name: str | None
+    phone: str | None
+    date_of_birth: datetime | None
+    organization: str | None
+    experience: int | None
+    address: str | None
+    role: UserRole | None
+    is_profile_completed: bool | None
 
     model_config = ConfigDict(from_attributes=True)
 

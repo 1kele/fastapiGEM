@@ -1,6 +1,6 @@
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, Date, ForeignKey, String
+from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, String
 from sqlalchemy import Enum as SQLEnum
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -13,13 +13,13 @@ class UserORM(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "hash_password IS NOT NULL OR google_id IS NOT NULL",
+            "hash_password IS NOT NULL OR google_id IS NOT NULL OR email_verified_at IS NOT NULL",
             name="ck_users_auth_method",
         ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    first_name: Mapped[str]
+    first_name: Mapped[str | None]
     last_name: Mapped[str | None]
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
     hash_password: Mapped[str | None]
@@ -44,5 +44,9 @@ class UserORM(Base):
     )
     google_id: Mapped[str | None] = mapped_column(
         String(255), unique=True, nullable=True
+    )
+    email_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
     )
     is_profile_completed: Mapped[bool] = mapped_column(default=False, nullable=False)

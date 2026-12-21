@@ -13,6 +13,7 @@ from src.exceptions.user import AccessDeniedError, InvalidCredentialsError
 from src.models import UserORM
 from src.repositories.city import CityRepository
 from src.repositories.gem_type import GemTypeRepository
+from src.repositories.magic_link import MagicLinkRepository
 from src.repositories.offer import OfferRepository
 from src.repositories.refresh_token import RefreshTokenRepository
 from src.repositories.request import RequestRepository
@@ -21,7 +22,10 @@ from src.repositories.user import UserRepository
 from src.schemas.pagination import PaginationParams
 from src.schemas.request import RequestFilter
 from src.services.admin import AdminService
-from src.services.auth import AuthService
+from src.services.auth.auth import AuthService
+from src.services.auth.google import GoogleAuthService
+from src.services.auth.magic_link import MagicLinkService
+from src.services.auth.tokens import TokenService
 from src.services.city import CityService
 from src.services.gem_type import GemTypeService
 from src.services.offer import OfferService
@@ -123,10 +127,39 @@ async def get_user_service(session: SessionDep, s3storage: S3StorageDep):
 
 async def get_auth_service(session: SessionDep):
     repository = UserRepository(session)
-    token_repository = RefreshTokenRepository(session)
     service = AuthService(
         user_repository=repository,
-        refresh_token_repository=token_repository,
+        session=session,
+    )
+    return service
+
+
+async def get_magic_link_service(session: SessionDep):
+    repository = MagicLinkRepository(session)
+    user_repository = UserRepository(session)
+    service = MagicLinkService(
+        magic_link=repository,
+        user_repository=user_repository,
+        session=session,
+    )
+    return service
+
+
+async def get_google_service(session: SessionDep):
+    repository = UserRepository(session)
+    service = GoogleAuthService(
+        user_repository=repository,
+        session=session,
+    )
+    return service
+
+
+async def get_token_service(session: SessionDep):
+    repository = UserRepository(session)
+    refresh_token_repository = RefreshTokenRepository(session)
+    service = TokenService(
+        user_repository=repository,
+        refresh_token_repository=refresh_token_repository,
         session=session,
     )
     return service
@@ -157,6 +190,9 @@ RequestImageServiceDep = Annotated[
 OfferServiceDep = Annotated[OfferService, Depends(get_offer_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
+MagicLinkServiceDep = Annotated[MagicLinkService, Depends(get_magic_link_service)]
+GoogleAuthServiceDep = Annotated[GoogleAuthService, Depends(get_google_service)]
+TokenServiceDep = Annotated[TokenService, Depends(get_token_service)]
 AdminServiceDep = Annotated[AdminService, Depends(get_admin_service)]
 TokenDep = Annotated[str | None, Depends(cookie_scheme)]
 RefreshTokenDep = Annotated[str | None, Depends(get_refresh_token)]

@@ -28,3 +28,11 @@ class EmailAlreadyExistsError(ConflictError):
 
 class InvalidOAuthStateError(AppError):
     pass
+
+
+class InvalidMagicLinkTokenError(AuthenticationError):
+    pass
+
+
+class MagicLinkTokenAlreadyUsedError(AuthenticationError):
+    pass

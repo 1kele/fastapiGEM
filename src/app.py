@@ -8,6 +8,7 @@ from src.config import setting
 from src.exception_handlers import app_error_handler
 from src.exceptions.base import AppError
 from src.logging_setup import setup_logging
+from src.messaging.broker import broker
 from src.middlewares.logging import LoggingMiddleware
 from src.routers.admin import router as admin_router
 from src.routers.auth import router as auth_router
@@ -36,8 +37,9 @@ async def lifespan(app: FastAPI):
                 config=config,
             )
         )
-
+        await broker.start()
         app.state.s3_client = client
+        app.state.kafka_broker = broker
 
         yield
 

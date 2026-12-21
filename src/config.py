@@ -32,6 +32,13 @@ class Settings(BaseSettings):
     S3_SECRET_KEY: str
     S3_BUCKET_NAME: str
     S3_REGION: str
+    KAFKA_BOOTSTRAP_SERVERS: str
+    SMTP_HOST: str
+    SMTP_PORT: int
+    EMAIL_SENDER: str
+    EMAIL_PASSWORD: str
+    MAGIC_LINK_EXPIRE_MINUTES: int
+    FRONTEND_URL: str
 
     def get_db_url(self) -> str:
         return f"postgresql+asyncpg://{self.DB_USER}:{self.DB_PASS}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"

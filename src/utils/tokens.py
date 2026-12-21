@@ -28,5 +28,5 @@ def create_refresh_token() -> str:
     return secrets.token_urlsafe(32)
 
 
-def create_hash_refresh_token(token: str) -> str:
+def create_token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()

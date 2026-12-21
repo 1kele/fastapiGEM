@@ -13,6 +13,7 @@ from src.depends import (
 )
 from src.enums.request_sort import RequestSortField
 from src.enums.sort import Sort
+from src.messaging.app import KafkaBrokerClientDep
 from src.schemas.request import (
     RequestCreate,
     RequestCreateInternal,
@@ -27,10 +28,15 @@ router = APIRouter(tags=["Request"], prefix="/requests")
 # Авторизация
 @router.post("/", response_model=RequestResponsePublic)
 async def create_request(
-    data: RequestCreate, current_user: CompletedProfileDep, service: RequestServiceDep
+    data: RequestCreate,
+    current_user: CompletedProfileDep,
+    broker: KafkaBrokerClientDep,
+    service: RequestServiceDep,
 ):
     return await service.create_request(
         data=RequestCreateInternal(**data.model_dump(), creator_id=current_user.id),
+        broker=broker,
+        creator_email=current_user.email,
     )
 
 

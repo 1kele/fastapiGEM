@@ -3,15 +3,16 @@ from unittest.mock import Mock, AsyncMock
 
 import pytest
 from asgi_lifespan import LifespanManager
+from faststream.kafka import KafkaBroker
 from httpx import AsyncClient, ASGITransport
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 
+from src.services.auth.google import GoogleAuthService
 from src.config import setting
 from src.enums.user_role import UserRole
 from src.models import CityORM
-from src.schemas.user import UserResponsePublish
-from src.services.auth import AuthService
+from src.schemas.user import UserResponseCompletedPublish
 from src.depends import get_current_user
 from src.enums.clarity_type import ClarityType
 from src.enums.quantity_type import QuantityType
@@ -92,7 +93,7 @@ async def user1(session: AsyncSession, city, client):
 
     user = await session.get(UserORM, response.json()["id"])
 
-    return UserResponsePublish.model_validate(user)
+    return UserResponseCompletedPublish.model_validate(user)
 
 @pytest.fixture
 async def user2(session: AsyncSession, client, city, user1):
@@ -114,11 +115,11 @@ async def user2(session: AsyncSession, client, city, user1):
 
     assert response.status_code == 200
 
-    return UserResponsePublish.model_validate(response.json())
+    return UserResponseCompletedPublish.model_validate(response.json())
 
 @pytest.fixture
 def auth_user():
-    def set_user(user: UserResponsePublish):
+    def set_user(user: UserResponseCompletedPublish):
         app.dependency_overrides[get_current_user] = lambda : user
 
     yield set_user
@@ -283,7 +284,7 @@ async def mock_google_decode(monkeypatch):
         "family_name": "Doe"
     })
     monkeypatch.setattr(
-        AuthService,
+        GoogleAuthService,
         "decode_google_token",
         mock
     )
@@ -294,8 +295,20 @@ async def mock_google_exchange(monkeypatch):
     mock = AsyncMock(return_value="fake_id_token")
 
     monkeypatch.setattr(
-        AuthService,
+        GoogleAuthService,
         "exchange_google_code",
         mock
     )
     return mock
+
+@pytest.fixture(autouse=True)
+def mock_kafka_broker(monkeypatch):
+    monkeypatch.setattr(
+        KafkaBroker, "start", AsyncMock()
+    )
+    monkeypatch.setattr(
+        KafkaBroker, "stop", AsyncMock()
+    )
+    monkeypatch.setattr(
+        KafkaBroker, "publish", AsyncMock(return_value=None)
+    )

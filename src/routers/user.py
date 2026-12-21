@@ -1,7 +1,8 @@
 from fastapi import APIRouter, UploadFile, status
 
-from src.depends import CurrentUserDep, UserServiceDep
+from src.depends import CompletedProfileDep, CurrentUserDep, UserServiceDep
 from src.schemas.user import (
+    UserResponseCompletedPublish,
     UserResponsePrivate,
     UserResponsePublish,
     UserUpdate,
@@ -15,7 +16,7 @@ async def get_me(current_user: CurrentUserDep):
     return current_user
 
 
-@router.patch("/me", response_model=UserResponsePublish)
+@router.patch("/me", response_model=UserResponseCompletedPublish)
 async def edit_my_profile(
     data: UserUpdate, current_user: CurrentUserDep, service: UserServiceDep
 ):
@@ -42,6 +43,6 @@ async def get_my_passport_photo(current_user: CurrentUserDep, service: UserServi
 
 @router.get("/{user_id}", response_model=UserResponsePrivate)
 async def get_user_by_id(
-    user_id: int, current_user: CurrentUserDep, service: UserServiceDep
+    user_id: int, current_user: CompletedProfileDep, service: UserServiceDep
 ):
     return await service.get_user_by_id(user_id=user_id)
