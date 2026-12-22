@@ -17,8 +17,10 @@ from src.exceptions.request import (
 from src.messaging.schemas import RequestCreatedEvent
 from src.messaging.topics import KafkaTopic
 from src.models import RequestsORM
+from src.repositories.outbox_event import OutBoxEventRepository
 from src.repositories.request import RequestRepository
 from src.repositories.request_image import RequestImageRepository
+from src.schemas.outbox import OutBoxEventCreate
 from src.schemas.request import (
     ChangeRequestStatus,
     RequestCreateInternal,
@@ -38,9 +40,11 @@ class RequestServices:
         self,
         repository: RequestRepository,
         request_image_repository: RequestImageRepository,
+        outbox: OutBoxEventRepository,
         session: AsyncSession,
     ):
         self.repository = repository
+        self.outbox = outbox
         self.request_image_repository = request_image_repository
         self.session = session
 
@@ -176,15 +180,16 @@ class RequestServices:
         return result.rowcount
 
     async def create_request(
-        self, data: RequestCreateInternal, creator_email: str, broker: KafkaBroker
+        self, data: RequestCreateInternal, creator_email: str, outbox: KafkaBroker
     ) -> RequestsORM:
         try:
             new_request = await self.repository.add(data)
-            print("Producer broker:", id(broker))
             event = RequestCreatedEvent(email=creator_email, request_id=new_request.id)
-            await broker.publish(
-                message=event.model_dump(mode="json"),
-                topic=KafkaTopic.REQUEST_CREATED.value,
+            await self.outbox.add(
+                OutBoxEventCreate(
+                    topic=KafkaTopic.REQUEST_CREATED.value,
+                    payload=event.model_dump(mode="json"),
+                )
             )
             await self.session.commit()
         except IntegrityError as exc:

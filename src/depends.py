@@ -15,6 +15,7 @@ from src.repositories.city import CityRepository
 from src.repositories.gem_type import GemTypeRepository
 from src.repositories.magic_link import MagicLinkRepository
 from src.repositories.offer import OfferRepository
+from src.repositories.outbox_event import OutBoxEventRepository
 from src.repositories.refresh_token import RefreshTokenRepository
 from src.repositories.request import RequestRepository
 from src.repositories.request_image import RequestImageRepository
@@ -92,9 +93,11 @@ async def get_gem_type_service(session: SessionDep):
 async def get_request_service(session: SessionDep):
     repository = RequestRepository(session)
     request_image_repository = RequestImageRepository(session)
+    outbox = OutBoxEventRepository(session)
     service = RequestServices(
         repository=repository,
         request_image_repository=request_image_repository,
+        outbox=outbox,
         session=session,
     )
     return service
@@ -137,9 +140,11 @@ async def get_auth_service(session: SessionDep):
 async def get_magic_link_service(session: SessionDep):
     repository = MagicLinkRepository(session)
     user_repository = UserRepository(session)
+    outbox = OutBoxEventRepository(session)
     service = MagicLinkService(
         magic_link=repository,
         user_repository=user_repository,
+        outbox=outbox,
         session=session,
     )
     return service

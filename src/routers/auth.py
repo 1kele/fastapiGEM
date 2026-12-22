@@ -10,7 +10,6 @@ from src.depends import (
     TokenServiceDep,
 )
 from src.exceptions.auth import InvalidOAuthStateError
-from src.messaging.app import KafkaBrokerClientDep
 from src.schemas.auth import UserLogin
 from src.schemas.user import UserRequest, UserResponseCompletedPublish
 from src.utils.cookies import set_cookies
@@ -97,10 +96,8 @@ async def handle_code(
 
 
 @router.post("/magic-link", status_code=status.HTTP_200_OK)
-async def send_magic_link(
-    email: str, broker: KafkaBrokerClientDep, service: MagicLinkServiceDep
-):
-    await service.send_magic_link(email=email, broker=broker)
+async def send_magic_link(email: str, service: MagicLinkServiceDep):
+    await service.send_magic_link(email=email)
 
 
 @router.post("/magic-link/verify", status_code=status.HTTP_200_OK)

@@ -38,6 +38,7 @@ async def lifespan(app: FastAPI):
             )
         )
         await broker.start()
+        stack.push_async_callback(broker.stop)
         app.state.s3_client = client
         app.state.kafka_broker = broker
 
