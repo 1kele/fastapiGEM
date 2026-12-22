@@ -1,7 +1,6 @@
 import secrets
 from datetime import UTC, datetime
 
-from faststream.kafka import KafkaBroker
 from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,9 +12,11 @@ from src.exceptions.auth import (
 from src.messaging.schemas import MagicLinkRequestedEvent
 from src.messaging.topics import KafkaTopic
 from src.repositories.magic_link import MagicLinkRepository
+from src.repositories.outbox_event import OutBoxEventRepository
 from src.repositories.user import UserRepository
 from src.schemas.auth import UserMagicLinkRegister
 from src.schemas.magic_link import MagicTokenRequest
+from src.schemas.outbox import OutBoxEventCreate
 from src.schemas.refresh_token import TokenResponse
 from src.services.auth.tokens import TokenService
 from src.utils.tokens import create_token_hash
@@ -26,35 +27,32 @@ class MagicLinkService:
         self,
         user_repository: UserRepository,
         magic_link: MagicLinkRepository,
+        outbox: OutBoxEventRepository,
         session: AsyncSession,
     ):
         self.repository = user_repository
         self.magic_link = magic_link
+        self.outbox = outbox
         self.session = session
 
-    async def send_magic_link(self, email: str, broker: KafkaBroker) -> None:
+    async def send_magic_link(self, email: str) -> None:
         token = secrets.token_urlsafe(32)
         magic_link = f"{setting.FRONTEND_URL}/auth/verify?token={token}"
         try:
             await self.magic_link.add(
                 MagicTokenRequest(email=email, token_hash=create_token_hash(token))
             )
+            event = MagicLinkRequestedEvent(email=email, link=magic_link)
+            await self.outbox.add(
+                OutBoxEventCreate(
+                    topic=KafkaTopic.MAGIC_LINK_SEND.value,
+                    payload=event.model_dump(mode="json"),
+                )
+            )
             await self.session.commit()
         except Exception:
             await self.session.rollback()
             logger.exception("Cannot add magic link")
-            raise
-
-        try:
-            await broker.publish(
-                message=MagicLinkRequestedEvent(email=email, link=magic_link),
-                topic=KafkaTopic.MAGIC_LINK_SEND.value,
-            )
-        except Exception:
-            logger.exception(
-                "Cannot fulfill task in topic: topic_name={}",
-                KafkaTopic.MAGIC_LINK_SEND.value,
-            )
             raise
 
     async def verify_token(self, token: str, service: TokenService) -> TokenResponse:

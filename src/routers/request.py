@@ -30,12 +30,12 @@ router = APIRouter(tags=["Request"], prefix="/requests")
 async def create_request(
     data: RequestCreate,
     current_user: CompletedProfileDep,
-    broker: KafkaBrokerClientDep,
+    outbox: KafkaBrokerClientDep,
     service: RequestServiceDep,
 ):
     return await service.create_request(
         data=RequestCreateInternal(**data.model_dump(), creator_id=current_user.id),
-        broker=broker,
+        outbox=outbox,
         creator_email=current_user.email,
     )
 
